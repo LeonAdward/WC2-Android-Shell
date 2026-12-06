@@ -1,0 +1,31 @@
+plugins { id 'com.android.application' }
+def shellOnly = providers.gradleProperty('shellOnly').map { it.toBoolean() }.orElse(false).get()
+def inputApk = rootProject.file(providers.gradleProperty('gameApk').orElse('game-assets.apk').get())
+def imported = layout.buildDirectory.dir('generated/gameAssets')
+def manualAssets = file('src/main/assets')
+def useManual = new File(manualAssets, 'index.html').isFile()
+android {
+    namespace 'com.easytech.gloryofgenerals1remake'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.easytech.worldconqueror2piximap'
+        minSdk 30
+        targetSdk 35
+        versionCode 19
+        versionName '1.0-memory-shell'
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    sourceSets { main { assets.srcDirs = shellOnly ? ['src/shellOnly/assets'] : (useManual ? [manualAssets] : [imported.get().asFile]) } }
+    buildTypes { release { minifyEnabled false } }
+}
+dependencies { implementation 'org.nanohttpd:nanohttpd:2.3.1' }
+if (!shellOnly && !useManual) {
+    def importAssets = tasks.register('importGameAssets', Sync) {
+        from({ if (!inputApk.isFile()) throw new GradleException('Missing game-assets.apk: copy the current APK into project root, or set -PgameApk=...'); zipTree(inputApk) }) {
+            include 'assets/**'; eachFile { d -> d.path = d.path.substring('assets/'.length()) }; includeEmptyDirs = false
+        }
+        into imported
+        doLast { if (!new File(imported.get().asFile,'index.html').isFile()) throw new GradleException('APK has no assets/index.html') }
+    }
+    tasks.named('preBuild').configure { dependsOn importAssets }
+}
