@@ -2,6 +2,8 @@ name: Launch WC2 game
 on:
   release:
     types: [published]
+  push:
+    paths: ['.github/workflows/wc2-game.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,13 +28,39 @@ jobs:
           import { chromium } from 'playwright-core';
           const browser = await chromium.launch({channel:'chrome',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
           try {
-            const page = await browser.newPage({viewport:{width:1280,height:720}});
+            const page = await browser.newPage({viewport:{width:960,height:480}});
             page.on('pageerror', e => console.error(e));
             page.on('console', m => console.log(m.type(), m.text()));
+            await page.route('**/Code/port.js', async route => {
+              const response = await route.fetch();
+              const source = await response.text();
+              const marker = 'function show(which){';
+              if (!source.includes(marker)) throw Error('Missing scene observer location');
+              const observer = "window.testScene=()=>({scene,selection,busy,transition:nativeTransitionActive,stage:activeGame?.stage,ready:window.WC2_3D_RESOURCE_GATE?.state});";
+              await route.fulfill({response, body:source.replace(marker,observer + marker)});
+            });
             await page.goto('http://localhost:8080');
             try {
               await page.locator('canvas:visible').first().waitFor({timeout:90000});
-              await page.waitForTimeout(10000);
+              async function waitScene(name) {
+                await page.waitForFunction(name => {
+                  const s = window.testScene?.();
+                  return s?.scene === name && !s.transition && !window.WC2_MENU_TRANSITION_ACTIVE;
+                }, name, {timeout:90000});
+              }
+              await waitScene('main');
+              await page.screenshot({path:'menu.png'});
+              await page.mouse.click(870,225);
+              await waitScene('conquest');
+              await page.mouse.click(290,160);
+              await waitScene('countries');
+              await page.mouse.click(934,457);
+              await page.waitForFunction(() => {
+                const s = window.testScene?.();
+                return s?.scene==='battle' && s.selection==='conquest_1' && s.ready==='ready' && !s.busy;
+              }, null, {timeout:240000});
+              await page.screenshot({path:'battle-1939.png'});
+              console.log('Verified 1939 conquest battlefield');
             } finally {
               await page.screenshot({path:'launch.png'});
             }
@@ -43,5 +71,7 @@ jobs:
         with:
           name: wc2-launch
           path: |
+            menu.png
+            battle-1939.png
             launch.png
             server.log
