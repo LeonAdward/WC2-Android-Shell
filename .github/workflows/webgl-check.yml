@@ -1,0 +1,31 @@
+name: H5 WebGL check
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/webgl-check.yml'
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify a rendered WebGL pixel
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          cat > check.html <<'HTML'
+          <!doctype html><body><canvas></canvas><script>
+          const gl = document.querySelector('canvas').getContext('webgl2');
+          if (!gl) throw Error('WebGL 2 unavailable');
+          gl.clearColor(1, 0, 0, 1);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          const rgba = new Uint8Array(4);
+          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+          document.body.dataset.pixel = Array.from(rgba).join(',');
+          </script>
+          HTML
+          google-chrome --headless --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --dump-dom "file://$RUNNER_TEMP/check.html" > result.html
+          grep -q 'data-pixel="255,0,0,255"' result.html
