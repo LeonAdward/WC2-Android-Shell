@@ -17,6 +17,7 @@ jobs:
     outputs:
       compatible: ${{ steps.verify.outputs.compatible }}
     steps:
+      - uses: actions/checkout@v4
       - name: Download baseline and verify logic assets
         id: verify
         env:
@@ -26,6 +27,7 @@ jobs:
           gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p '*.apk' -O game.apk
           sha256sum game.apk | tee version.txt
           unzip -q game.apk 'assets/*'
+          python3 tests/reconstruct_1939_baseline.py
           cd assets
           cat > ../expected.sha256 <<'HASHES'
           b6a7645c2407cc2f33b6ad3b59f52ec4c7a470979a2f7c5793dffa81ed505f0e  Code/gamecore.js
@@ -73,6 +75,7 @@ jobs:
       matrix:
         seed: [1, 2, 3, 4, 5, 6, 7]
     steps:
+      - uses: actions/checkout@v4
       - name: Download and verify game
         env:
           GH_TOKEN: ${{ github.token }}
@@ -80,6 +83,7 @@ jobs:
         run: |
           gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p '*.apk' -O game.apk
           unzip -q game.apk 'assets/*'
+          python3 tests/reconstruct_1939_baseline.py
       - uses: actions/download-artifact@v4
         with:
           name: baseline-verification
@@ -104,6 +108,10 @@ jobs:
                   E.SubElement(a,'army',{'type':u,'level':'1','cards':'0'})
                   added+=1
           assert added==49,added
+          import hashlib,json
+          def canonical(e): return [e.tag,sorted(e.attrib.items()),(e.text or '').strip(),[canonical(c) for c in e]]
+          h=hashlib.sha256(json.dumps(canonical(root),ensure_ascii=True,separators=(',',':')).encode()).hexdigest()
+          assert h=='976057d75a2469b140881d7cd6671c91b10c9993e8602b694f34a78df6809b71',h
           t.write(p,encoding='utf-8',xml_declaration=True)
           PY
       - name: Play real game engine in Chromium until native outcome
