@@ -1,0 +1,47 @@
+name: Launch WC2 game
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  launch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download and verify game
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || 'wc2-babylon-3' }}
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p '*.apk' -O game.apk
+          echo 'bf05e9e6e478e2549915e1c570d7d0ea63bf3e5bd1955dfabfacdf1e3fcaa6a1  game.apk' | sha256sum -c -
+          unzip -q game.apk 'assets/*'
+      - name: Start game and capture canvas
+        run: |
+          npm install playwright-core@1.56.1
+          python3 -m http.server 8080 --directory assets >server.log 2>&1 &
+          node --input-type=module <<'JS'
+          import { chromium } from 'playwright-core';
+          const browser = await chromium.launch({channel:'chrome',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try {
+            const page = await browser.newPage({viewport:{width:1280,height:720}});
+            page.on('pageerror', e => console.error(e));
+            page.on('console', m => console.log(m.type(), m.text()));
+            await page.goto('http://localhost:8080');
+            try {
+              await page.locator('canvas:visible').first().waitFor({timeout:90000});
+              await page.waitForTimeout(10000);
+            } finally {
+              await page.screenshot({path:'launch.png'});
+            }
+          } finally { await browser.close(); }
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wc2-launch
+          path: |
+            launch.png
+            server.log
