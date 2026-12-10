@@ -1,0 +1,167 @@
+name: WC2 1939 all-AI balance
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag containing the baseline APK
+        required: true
+        default: wc2-babylon-3
+  push:
+    paths: ['.github/workflows/wc2-1939-balance.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      compatible: ${{ steps.verify.outputs.compatible }}
+    steps:
+      - name: Download baseline and verify logic assets
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag || 'wc2-babylon-3' }}
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p '*.apk' -O game.apk
+          sha256sum game.apk | tee version.txt
+          unzip -q game.apk 'assets/*'
+          cd assets
+          cat > ../expected.sha256 <<'HASHES'
+          b6a7645c2407cc2f33b6ad3b59f52ec4c7a470979a2f7c5793dffa81ed505f0e  Code/gamecore.js
+          bd760c42062ea0b9f76b3028b93856351a1bf830124998ec1b2e1e10a958dc67  Code/ai_strategy_planner.js
+          ef63b4d759e8db3909f3109be8222a56d606b95ad2e747ac9276f99d0db14229  Code/xml_loader.js
+          b47290ac0a4b999a1c20f2f4055de3ef953f3aba824f9523d964ed409dc774c7  Code/original_map_loader.js
+          d5169c9bb190f3e0847006882d33c9f3191068ca0836e1ecf3f063c29e74ec4a  wc2/armydef.xml
+          7ff7b06a1a89534fac69490d3d398076e97adbcff4d8680310f3673f8c619b97  wc2/carddef.xml
+          2f501d0eaf9f541fe927a807d6b5172ff5728de42dcdd80ffc3b42fcc67bc208  wc2/commanderdef.xml
+          fe9f4bb802a85715b6d3e694fa145909a6f8836bee32e5ddc2c471eba219c628  wc2/battlelist.xml
+          c878dae416f3a19dfc7cc07bcbe8a299ee75fea4a57e49dc2ad624cd4745c0c7  wc2/stringtable_cn.xml
+          fe8e079d4a12ad9a3baa2855c4613f069665f946e48c1bd93640d6b0ebf508cf  wc2/expanded/conquest_1.xml
+          c60c05f9d1510e3dd1f7f1f494eeb2665ce75113ff3342bccabc34bf1c0baaf3  wc2/expanded/conquest_1.bin
+          a551f0254e965cf2f2a3487f3ed941a599af1e5190692d8fd7a4fbed5dbf3473  wc2/expanded/map.json
+          b66f3dec1c696b9b652d6ee77083e03ac49c2b8a40112af09cad18f5f4ff9fe6  wc2/expanded/area1.bin
+          80b729d6d8fdf6ca3cbb393ccb88b9771ad7e663296a20376a2519015ddb4548  wc2/expanded/adjion1.bin
+          b2857e88b8eec06023a82576dd2aa09e685feb7224bd28471caeef752986260d  wc2/expanded/areatax1.xml
+          c9c38d2cd97c2db592bb5347dc15aa94b096fd50bebb8782277bf4dda901de6c  wc2/expanded/areamark1.raw
+          HASHES
+          if sha256sum -c ../expected.sha256 > ../compatibility.txt 2>&1; then
+            echo compatible=true >> "$GITHUB_OUTPUT"
+          else
+            echo compatible=false >> "$GITHUB_OUTPUT"
+            echo '::error::Release gameplay assets differ from the uploaded test baseline. Publish the matching APK before comparing V2 results.'
+          fi
+          cat ../compatibility.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: baseline-verification
+          path: |
+            version.txt
+            expected.sha256
+            compatibility.txt
+      - name: Fail incompatible baseline
+        if: steps.verify.outputs.compatible != 'true'
+        run: exit 1
+  balance:
+    needs: verify
+    if: needs.verify.outputs.compatible == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - name: Download and verify game
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag || 'wc2-babylon-3' }}
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p '*.apk' -O game.apk
+          unzip -q game.apk 'assets/*'
+      - uses: actions/download-artifact@v4
+        with:
+          name: baseline-verification
+          path: baseline-verification
+      - name: Verify and apply V2 scenario in test copy
+        run: |
+          (cd assets && sha256sum -c ../baseline-verification/expected.sha256)
+          python3 - <<'PY'
+          import xml.etree.ElementTree as E
+          p='assets/wc2/expanded/conquest_1.xml'
+          t=E.parse(p)
+          root=t.getroot()
+          econ={'de':('3.5','750','400'),'ru':('1.35','400','180'),'gb':('1.9','445','215'),'fr':('1.7','325','165'),'it':('3','340','190'),'pl':('1.35','245','115'),'es':('2.5','150','90'),'ro':('2.5','220','140'),'bg':('2.3','130','75'),'hu':('2.5','175','110'),'fl':('2.5','210','125')}
+          for c in root[0]:
+              c.attrib.pop('aiEntryRound',None)
+              if c.get('id') in econ:
+                  c.attrib.update(zip(('taxfactor','money','industry'),econ[c.get('id')]))
+          reinf={'1402':'infantry','1585':'infantry','1696':'infantry','1925':'infantry','2184':'infantry','2331':'infantry','2860':'tank','2872':'tank','2908':'infantry','3008':'infantry','3035':'infantry','3061':'infantry','3130':'infantry','3131':'artillery','3170':'tank','3306':'infantry','3310':'infantry tank','3367':'infantry tank','3368':'artillery','3391':'artillery','3404':'infantry','3443':'infantry','3447':'infantry','3460':'infantry tank','3500':'infantry','3512':'infantry','3540':'infantry','3585':'infantry','3611':'infantry tank','3712':'infantry','3807':'infantry','3817':'artillery','3829':'tank','3833':'artillery','3857':'infantry','3862':'infantry','3890':'tank','3934':'infantry','4193':'infantry','4238':'infantry','4282':'artillery','4511':'infantry','4602':'infantry','4740':'infantry','3284':'tank'}
+          added=0
+          for a in root[1]:
+              for u in reinf.get(a.get('id'),'').split():
+                  E.SubElement(a,'army',{'type':u,'level':'1','cards':'0'})
+                  added+=1
+          assert added==49,added
+          t.write(p,encoding='utf-8',xml_declaration=True)
+          PY
+      - name: Play real game engine in Chromium until native outcome
+        env:
+          SEED: ${{ matrix.seed }}
+        run: |
+          npm install playwright-core@1.56.1
+          cat > assets/balance-test.html <<'HTML'
+          <!doctype html><script src="Code/xml_loader.js"></script><script src="Code/original_map_loader.js"></script><script src="Code/ai_strategy_planner.js"></script><script src="Code/gamecore.js"></script><script>
+          let g,actions={};
+          window.initTest=async seed=>{
+            await WC2_XML.ready;await WC2_XML.loadStage('conquest_1');
+            const {geometry}=await WC2OriginalMap.get();
+            const s=WC2_SCENARIOS.stages.conquest_1;
+            let n=seed>>>0;Math.random=()=>{n=(Math.imul(1664525,n)+1013904223)>>>0;return n/4294967296;};
+            window.WC2_PROFILE={level:WC2_SCENARIOS.commanders[s.countries[0].commander]?.rank??8,warMedal:[0,0,0,0,0,0]};
+            g=new WC2Core.Game('conquest_1','de',geometry,WC2_SCENARIOS,WC2_ENABLE);
+            g.player.taxRate=Number(s.countries[0].taxfactor);
+            return stats();
+          };
+          function stats(){
+            const p={};for(const c of g.countries)p[c.id]={land:0,sea:0,units:0,hp:0,money:c.money,industry:c.industry,alliance:c.alliance,defeated:c.defeated};
+            for(const a of g.areas)if(a.enabled&&a.country){const x=p[a.country.id];x[a.sea?'sea':'land']++;x.units+=a.armies.length;for(const u of a.armies)x.hp+=u.hp;}
+            const sums={a:0,b:0};for(const x of Object.values(p))if(x.alliance in sums)sums[x.alliance]+=x.land;
+            return {round:g.round,ended:g.ended,result:g.result,sums,countries:p,actions};
+          }
+          window.step=()=>{
+            const it=g.animatedTurnActions(true);let x=it.next();
+            while(!x.done){const a=x.value;let ok=true;if(a.kind==='countryBegin'){const c=g.currentCountry;const planner=WC2StrategyPlanner;g._aiStaticTopology ||=planner.topology(g);g.setStrategicPlan(planner.compute(g._aiStaticTopology,planner.snapshot(g,c)),c);}else if(a.kind!=='countryEnd'){ok=g.executeAiAction(a).ok;if(ok)actions[a.country]=(actions[a.country]||0)+1;}x=it.next(ok);}
+            return stats();
+          };
+          </script>
+          HTML
+          python3 -m http.server 8080 --directory assets > server.log 2>&1 &
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright-core';
+          import fs from 'node:fs';
+          const browser=await chromium.launch({channel:'chrome',args:['--disable-background-timer-throttling','--disable-renderer-backgrounding']});
+          const seed=Number(process.env.SEED);
+          try{
+            const page=await browser.newPage();
+            page.on('pageerror',e=>console.error(e));
+            await page.goto('http://localhost:8080/balance-test.html');
+            let s=await page.evaluate(seed=>initTest(seed),seed);
+            if(s.sums.a!==226||s.sums.b!==542)throw Error('Unexpected initial territory');
+            for(;;){
+              fs.appendFileSync('rounds.jsonl',JSON.stringify(s)+'\n');
+              console.log(seed,s.round,s.sums,JSON.stringify(s.result));
+              if(s.ended){fs.writeFileSync('result.json',JSON.stringify({seed,...s},null,2));break;}
+              s=await page.evaluate(()=>step());
+            }
+          }finally{await browser.close();}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wc2-1939-seed-${{ matrix.seed }}
+          path: |
+            rounds.jsonl
+            result.json
+            server.log
