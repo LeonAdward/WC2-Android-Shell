@@ -1,0 +1,58 @@
+name: Stop conquest 2 V1 run 48712869330
+on:
+  push:
+    branches: ['test/conquest2-historical-v1']
+    paths: ['.github/workflows/stop-conquest2-v1-48712869330.yml']
+permissions:
+  actions: write
+  contents: read
+jobs:
+  stop-and-collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: '48712869330'
+    steps:
+      - name: Cancel only requested run
+        run: |
+          gh run view "$RUN" -R "$GITHUB_REPOSITORY" --json status,conclusion
+          if [ "$(gh run view "$RUN" -R "$GITHUB_REPOSITORY" --json status --jq .status)" != completed ]; then
+            gh run cancel "$RUN" -R "$GITHUB_REPOSITORY"
+          fi
+      - name: Preserve completed artifacts and job status
+        if: always()
+        run: |
+          mkdir -p results
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs?per_page=100" > jobs.json
+          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -p 'wc2-conquest2-historical-v1-seed-*' -D results
+          python3 - <<'PY'
+          import pathlib,json,statistics
+          rows=[]
+          for seed in range(1,31):
+              d=pathlib.Path('results')/f'wc2-conquest2-historical-v1-seed-{seed}'
+              f=d/'result.json'
+              h=d/'rounds.jsonl'
+              hist=[]
+              if h.exists():
+                  for line in h.read_text().splitlines():
+                      try: hist.append(json.loads(line))
+                      except ValueError: pass
+              last=json.loads(f.read_text()) if f.exists() else (hist[-1] if hist else {})
+              outcome='unfinished'
+              if f.exists() and last.get('ended'):
+                  win=(last.get('result') or {}).get('win')
+                  if win is True: outcome='japan_win' if last['sums']['b']==0 else 'native_win_other'
+                  if win is False: outcome='allies_win' if last['sums']['a']==0 else 'native_japan_defeat'
+              rows.append(dict(seed=seed,outcome=outcome,round=last.get('round'),sums=last.get('sums'),final_countries=last.get('countries'),stall_rounds=sum(any(x.get('stalled') for x in s.get('stall',[])) for s in hist),min_japan_land=min((s['sums']['a'] for s in hist),default=None),checkpoints={str(i):next((s for s in hist if s['round']==i),None) for i in [1,10,21,31,45,60,90,120]}))
+          pathlib.Path('summary.json').write_text(json.dumps(rows,indent=2))
+          for r in rows: print(r['seed'],r['outcome'],r['round'],r['sums'],r['stall_rounds'],r['min_japan_land'])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stopped-conquest2-v1-summary
+          path: |
+            jobs.json
+            summary.json
+            results/
