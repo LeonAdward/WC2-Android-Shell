@@ -1,4 +1,4 @@
-name: WC2 1939 all-AI balance
+name: WC2 1939 V2 + AI anti-stalemate V1
 on:
   workflow_dispatch:
     inputs:
@@ -11,6 +11,19 @@ on:
 permissions:
   contents: read
 jobs:
+  retire-old-run:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel superseded V2-only run if active
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          state=$(gh run view 48677125987 -R "$GITHUB_REPOSITORY" --json status --jq .status)
+          if [ "$state" != completed ]; then
+            gh run cancel 48677125987 -R "$GITHUB_REPOSITORY"
+          fi
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -114,6 +127,14 @@ jobs:
           assert h=='976057d75a2469b140881d7cd6671c91b10c9993e8602b694f34a78df6809b71',h
           t.write(p,encoding='utf-8',xml_declaration=True)
           PY
+      - name: Apply exact AI anti-stalemate V1 patch and verify
+        run: |
+          base64 -d tests/ai-anti-stalemate-v1.diff.gz.b64 | gzip -dc > /tmp/wc2-ai.diff
+          patch --batch --fuzz=0 -p0 < /tmp/wc2-ai.diff
+          echo 'ca43f777b2e0c4758b056666b8703450cce141d5c631b73dad2c45ffa8dfe392  assets/Code/gamecore.js' | sha256sum -c -
+          echo 'fea8236467bc3bc8417b29ada5f0aa494897ec2971a2aca5284e8225f229a486  assets/Code/ai_strategy_planner.js' | sha256sum -c -
+          node --check assets/Code/gamecore.js
+          node --check assets/Code/ai_strategy_planner.js
       - name: Play real game engine in Chromium until native outcome
         env:
           SEED: ${{ matrix.seed }}
@@ -136,7 +157,7 @@ jobs:
             const p={};for(const c of g.countries)p[c.id]={land:0,sea:0,units:0,hp:0,money:c.money,industry:c.industry,alliance:c.alliance,defeated:c.defeated};
             for(const a of g.areas)if(a.enabled&&a.country){const x=p[a.country.id];x[a.sea?'sea':'land']++;x.units+=a.armies.length;for(const u of a.armies)x.hp+=u.hp;}
             const sums={a:0,b:0};for(const x of Object.values(p))if(x.alliance in sums)sums[x.alliance]+=x.land;
-            return {round:g.round,ended:g.ended,result:g.result,sums,countries:p,actions};
+            return {round:g.round,ended:g.ended,result:g.result,sums,countries:p,actions,stall:[...(g._aiStallHistory||[])].map(([id,x])=>({id,quiet:x.quiet,stalled:x.stalled,rotated:x.rotated.size,vacated:x.vacated.size}))};
           }
           window.step=()=>{
             const it=g.animatedTurnActions(true);let x=it.next();
@@ -159,7 +180,7 @@ jobs:
             if(s.sums.a!==226||s.sums.b!==542)throw Error('Unexpected initial territory');
             for(;;){
               fs.appendFileSync('rounds.jsonl',JSON.stringify(s)+'\n');
-              console.log(seed,s.round,s.sums,JSON.stringify(s.result));
+              console.log(seed,s.round,s.sums,JSON.stringify(s.result),'stall',JSON.stringify(s.stall.filter(x=>x.stalled)));
               if(s.ended){fs.writeFileSync('result.json',JSON.stringify({seed,...s},null,2));break;}
               s=await page.evaluate(()=>step());
             }
@@ -168,7 +189,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: wc2-1939-seed-${{ matrix.seed }}
+          name: wc2-1939-ai-v1-seed-${{ matrix.seed }}
           path: |
             rounds.jsonl
             result.json
