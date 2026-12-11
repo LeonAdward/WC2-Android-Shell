@@ -1,0 +1,268 @@
+name: WC2 conquest 2 historical V1 + AI V1 - 30 seeds
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag containing the baseline APK
+        required: true
+        default: wc2-babylon-3
+  push:
+    branches: ['test/conquest2-historical-v1']
+    paths: ['.github/workflows/wc2-conquest2-historical-v1.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      compatible: ${{ steps.verify.outputs.compatible }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download baseline and verify logic assets
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag || 'wc2-babylon-3' }}
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p '*.apk' -O game.apk
+          sha256sum game.apk | tee version.txt
+          unzip -q game.apk 'assets/*'
+          python3 tests/reconstruct_1939_baseline.py
+          cd assets
+          cat > ../expected.sha256 <<'HASHES'
+          b6a7645c2407cc2f33b6ad3b59f52ec4c7a470979a2f7c5793dffa81ed505f0e  Code/gamecore.js
+          bd760c42062ea0b9f76b3028b93856351a1bf830124998ec1b2e1e10a958dc67  Code/ai_strategy_planner.js
+          ef63b4d759e8db3909f3109be8222a56d606b95ad2e747ac9276f99d0db14229  Code/xml_loader.js
+          b47290ac0a4b999a1c20f2f4055de3ef953f3aba824f9523d964ed409dc774c7  Code/original_map_loader.js
+          d5169c9bb190f3e0847006882d33c9f3191068ca0836e1ecf3f063c29e74ec4a  wc2/armydef.xml
+          7ff7b06a1a89534fac69490d3d398076e97adbcff4d8680310f3673f8c619b97  wc2/carddef.xml
+          2f501d0eaf9f541fe927a807d6b5172ff5728de42dcdd80ffc3b42fcc67bc208  wc2/commanderdef.xml
+          fe9f4bb802a85715b6d3e694fa145909a6f8836bee32e5ddc2c471eba219c628  wc2/battlelist.xml
+          c878dae416f3a19dfc7cc07bcbe8a299ee75fea4a57e49dc2ad624cd4745c0c7  wc2/stringtable_cn.xml
+          fe8e079d4a12ad9a3baa2855c4613f069665f946e48c1bd93640d6b0ebf508cf  wc2/expanded/conquest_1.xml
+          c60c05f9d1510e3dd1f7f1f494eeb2665ce75113ff3342bccabc34bf1c0baaf3  wc2/expanded/conquest_1.bin
+          a551f0254e965cf2f2a3487f3ed941a599af1e5190692d8fd7a4fbed5dbf3473  wc2/expanded/map.json
+          b66f3dec1c696b9b652d6ee77083e03ac49c2b8a40112af09cad18f5f4ff9fe6  wc2/expanded/area1.bin
+          80b729d6d8fdf6ca3cbb393ccb88b9771ad7e663296a20376a2519015ddb4548  wc2/expanded/adjion1.bin
+          b2857e88b8eec06023a82576dd2aa09e685feb7224bd28471caeef752986260d  wc2/expanded/areatax1.xml
+          c9c38d2cd97c2db592bb5347dc15aa94b096fd50bebb8782277bf4dda901de6c  wc2/expanded/areamark1.raw
+          HASHES
+          if sha256sum -c ../expected.sha256 > ../compatibility.txt 2>&1; then
+            echo compatible=true >> "$GITHUB_OUTPUT"
+          else
+            echo compatible=false >> "$GITHUB_OUTPUT"
+            echo '::error::Release gameplay assets differ from the uploaded test baseline. Publish the matching APK before comparing V2 results.'
+          fi
+          cat ../compatibility.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: baseline-verification
+          path: |
+            version.txt
+            expected.sha256
+            compatibility.txt
+      - name: Fail incompatible baseline
+        if: steps.verify.outputs.compatible != 'true'
+        run: exit 1
+  balance:
+    needs: verify
+    if: needs.verify.outputs.compatible == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify game
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag || 'wc2-babylon-3' }}
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p '*.apk' -O game.apk
+          unzip -q game.apk 'assets/*'
+          python3 tests/reconstruct_1939_baseline.py
+      - uses: actions/download-artifact@v4
+        with:
+          name: baseline-verification
+          path: baseline-verification
+      - name: Install exact uploaded conquest 2 in test copy
+        run: |
+          (cd assets && sha256sum -c ../baseline-verification/expected.sha256)
+          printf '%s' 'H4sIAAAAAAAC/+2YgW4CQQhE7/1I/7d/3VRtbpedga2tzTWBxBgVWBgGlvP97WhpaWlp+TuhIfi/ENKFbbleIzBz7/GRoMhqiePw/Punw9vrmT4I0UCdFEpv/PLL502XNCJkNPd3pJ2xOIMw2WGTIwWO0QdbwDJ5vhsx1YzVFF1uNDkSYJBBEeDhsGoxdSpaYSCbIZbMwyYS04SdUBRMxNowk56Z2gVHkoy8PQs/QfdOIDGq+3BwBebpYYLymtHAjx5swd1w2JpRK43FAcOQyfvhjBWrbjBBth4V2TPmULJlYAIc+MEkGSDJlqTp8RNO0bim1SSUgPyqRJM4Z+dYHMqGROVm2qq4pjLAyCOvOgESJO2KEI1/uPYynYTJgoMnvGxU6Omgk/Qpty1qMEuSUa0tYohubF9Vw3GflXwHS3mbbPAHv3Yc2TY53XzhICxxlt4lhjqqM/IAvWpAJC6nsmky0PvI6IN0d2fVwLKT8e5kbSBTabdP4keUWKRDn7OMWbbalrhN9pN4S0vLRf6deYHnYZu9Xcbwa0OPjWPlcxHpw1Tyh0CP6wsRltcS2TCDD2A4qlmNHgAA' | base64 -d | gzip -dc > assets/wc2/expanded/conquest_2.bin
+          printf '%s' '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' | base64 -d | gzip -dc > assets/wc2/expanded/conquest_2.xml
+          echo '067136045dc624018d82e28d02388e72bd4b3bbc61a4ebc2291413e7f46851a2  assets/wc2/expanded/conquest_2.bin' | sha256sum -c -
+          echo 'c84fb4b82b7047b78ab69343082f4b6aac0e8fa758479471f36aa0de8f833765  assets/wc2/expanded/conquest_2.xml' | sha256sum -c -
+          python3 - <<'PY'
+          import pathlib, xml.etree.ElementTree as E
+          p=pathlib.Path('assets/wc2/expanded')
+          b=(p/'conquest_2.bin').read_bytes()
+          root=E.parse(p/'conquest_2.xml').getroot()
+          ids=[int(a.get('id')) for a in root.find("./list[@name='area']")]
+          assert int.from_bytes(b[:4],'little')==len(b)-4==7817
+          assert sum(b[4:])==462 and len(set(ids))==len(ids)==339
+          assert all(b[i+4]==1 for i in ids)
+          print('Scenario exact SHA-256 verified; 462 enabled areas; 339 explicit areas')
+          PY
+      - name: Apply exact historical balance V1 patch and verify bytes
+        run: |
+          python3 - <<'PY'
+          import pathlib, xml.etree.ElementTree as E, hashlib
+          p=pathlib.Path('assets/wc2/expanded/conquest_2.xml')
+          assert hashlib.sha256(p.read_bytes()).hexdigest()=='c84fb4b82b7047b78ab69343082f4b6aac0e8fa758479471f36aa0de8f833765'
+          root=E.parse(p).getroot()
+          econ={'ja':('3.000000','800','260'),'am':('2.000000','1000','600'),'ru':('1.000000','300','200'),'tw':('1.350000','500','220'),'au':('1.400000','450','250')}
+          for c in root[0]:
+              c.attrib.pop('aiEntryRound',None)
+              c.attrib.update(zip(('taxfactor','money','industry'),econ[c.get('id')]))
+          for a in root[1]:
+              if a.get('id') in ['3256','3468','5641']:
+                  E.SubElement(a,'army',{'type':'infantry','level':'1','cards':'0'})
+              if a.get('id')=='5285':
+                  for u in a:
+                      u.set('level','2')
+          data=E.tostring(root,encoding='utf-8').replace(b' />',b'/>')
+          assert hashlib.sha256(data).hexdigest()=='235ed20370b5e4f09114792f013e28b1c66cb65415059e82d339485c3247b039'
+          p.write_bytes(data)
+          PY
+          echo '235ed20370b5e4f09114792f013e28b1c66cb65415059e82d339485c3247b039  assets/wc2/expanded/conquest_2.xml' | sha256sum -c -
+          echo '067136045dc624018d82e28d02388e72bd4b3bbc61a4ebc2291413e7f46851a2  assets/wc2/expanded/conquest_2.bin' | sha256sum -c -
+      - name: Apply exact AI anti-stalemate V1 patch and verify
+        run: |
+          base64 -d tests/ai-anti-stalemate-v1.diff.gz.b64 | gzip -dc > /tmp/wc2-ai.diff
+          patch --batch --fuzz=0 -p0 < /tmp/wc2-ai.diff
+          echo 'ca43f777b2e0c4758b056666b8703450cce141d5c631b73dad2c45ffa8dfe392  assets/Code/gamecore.js' | sha256sum -c -
+          echo 'fea8236467bc3bc8417b29ada5f0aa494897ec2971a2aca5284e8225f229a486  assets/Code/ai_strategy_planner.js' | sha256sum -c -
+          node --check assets/Code/gamecore.js
+          node --check assets/Code/ai_strategy_planner.js
+      - name: Play real game engine in Chromium until native outcome
+        env:
+          SEED: ${{ matrix.seed }}
+        run: |
+          npm install playwright-core@1.56.1
+          cat > assets/balance-test.html <<'HTML'
+          <!doctype html><script src="Code/xml_loader.js"></script><script src="Code/original_map_loader.js"></script><script src="Code/ai_strategy_planner.js"></script><script src="Code/gamecore.js"></script><script>
+          let g,actions={};
+          window.initTest=async seed=>{
+            await WC2_XML.ready;await WC2_XML.loadStage('conquest_2');
+            const {geometry}=await WC2OriginalMap.get();
+            const s=WC2_SCENARIOS.stages.conquest_2;
+            let n=seed>>>0;Math.random=()=>{n=(Math.imul(1664525,n)+1013904223)>>>0;return n/4294967296;};
+            window.WC2_PROFILE={level:WC2_SCENARIOS.commanders[s.countries.find(c=>c.id==='ja').commander]?.rank??8,warMedal:[0,0,0,0,0,0]};
+            g=new WC2Core.Game('conquest_2','ja',geometry,WC2_SCENARIOS,WC2_ENABLE);
+            g.player.taxRate=Number(s.countries.find(c=>c.id==='ja').taxfactor);
+            return stats();
+          };
+          function stats(){
+            const p={};for(const c of g.countries)p[c.id]={land:0,sea:0,units:0,hp:0,money:c.money,industry:c.industry,alliance:c.alliance,defeated:c.defeated};
+            for(const a of g.areas)if(a.enabled&&a.country){const x=p[a.country.id];x[a.sea?'sea':'land']++;x.units+=a.armies.length;for(const u of a.armies)x.hp+=u.hp;}
+            const sums={a:0,b:0};for(const x of Object.values(p))if(x.alliance in sums)sums[x.alliance]+=x.land;
+            return {round:g.round,ended:g.ended,result:g.result,sums,countries:p,actions,stall:[...(g._aiStallHistory||[])].map(([id,x])=>({id,quiet:x.quiet,stalled:x.stalled,rotated:x.rotated.size,vacated:x.vacated.size}))};
+          }
+          window.step=()=>{
+            const it=g.animatedTurnActions(true);let x=it.next();
+            while(!x.done){const a=x.value;let ok=true;if(a.kind==='countryBegin'){const c=g.currentCountry;const planner=WC2StrategyPlanner;g._aiStaticTopology ||=planner.topology(g);g.setStrategicPlan(planner.compute(g._aiStaticTopology,planner.snapshot(g,c)),c);}else if(a.kind!=='countryEnd'){ok=g.executeAiAction(a).ok;if(ok)actions[a.country]=(actions[a.country]||0)+1;}x=it.next(ok);}
+            return stats();
+          };
+          </script>
+          HTML
+          python3 -m http.server 8080 --directory assets > server.log 2>&1 &
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright-core';
+          import fs from 'node:fs';
+          const browser=await chromium.launch({channel:'chrome',args:['--disable-background-timer-throttling','--disable-renderer-backgrounding']});
+          const seed=Number(process.env.SEED);
+          try{
+            const page=await browser.newPage();
+            page.on('pageerror',e=>console.error(e));
+            await page.goto('http://localhost:8080/balance-test.html');
+            let s=await page.evaluate(seed=>initTest(seed),seed);
+            const expected={ja:151,am:11,ru:76,tw:48,au:23};
+            console.log('Initial state',JSON.stringify(s));
+            for(const [id,count] of Object.entries(expected))if(!s.countries[id]||s.countries[id].land+s.countries[id].sea!==count)throw Error('Unexpected initial territory '+id+' '+JSON.stringify(s.countries[id]));
+            const init={ja:[70,800,260,'a'],am:[24,1000,600,'b'],ru:[16,300,200,'b'],tw:[21,500,220,'b'],au:[17,450,250,'b']};
+            for(const [id,expected] of Object.entries(init)){
+              const c=s.countries[id];
+              if(JSON.stringify([c.units,c.money,c.industry,c.alliance])!==JSON.stringify(expected))throw Error('Unexpected patched initial state '+id+' '+JSON.stringify(c));
+            }
+            for(;;){
+              fs.appendFileSync('rounds.jsonl',JSON.stringify(s)+'\n');
+              console.log(seed,s.round,s.sums,JSON.stringify(s.result),'stall',JSON.stringify(s.stall.filter(x=>x.stalled)));
+              if(s.ended){fs.writeFileSync('result.json',JSON.stringify({seed,...s},null,2));break;}
+              s=await page.evaluate(()=>step());
+            }
+          }finally{await browser.close();}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wc2-conquest2-historical-v1-seed-${{ matrix.seed }}
+          path: |
+            rounds.jsonl
+            result.json
+            server.log
+  summarize:
+    if: always()
+    needs: [verify, balance]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wc2-conquest2-historical-v1-seed-*
+          path: results
+      - name: Summarize all 30 outcomes without classifying timeouts as losses
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, statistics, os
+          rows=[]
+          for seed in range(1,31):
+              folder=pathlib.Path('results')/f'wc2-conquest2-historical-v1-seed-{seed}'
+              final=folder/'result.json'
+              log=folder/'rounds.jsonl'
+              history=[]
+              if log.exists():
+                  for line in log.read_text().splitlines():
+                      try: history.append(json.loads(line))
+                      except json.JSONDecodeError: pass
+              row={'seed':seed,'outcome':'unfinished','round':None,'japan_land':None,'allies_land':None}
+              last=history[-1] if history else {}
+              if final.exists():
+                  last=json.loads(final.read_text())
+                  result=last.get('result') or {}
+                  if last.get('ended') and result.get('win') is True:
+                      row['outcome']='japan_win' if last['sums']['b']==0 else 'native_win_other'
+                  elif last.get('ended') and result.get('win') is False:
+                      row['outcome']='allies_win' if last['sums']['a']==0 else 'native_japan_defeat'
+              if last:
+                  row.update(round=last['round'],japan_land=last['sums']['a'],allies_land=last['sums']['b'])
+              if history:
+                  row['min_japan_land']=min(s['sums']['a'] for s in history)
+                  row['stall_rounds']=sum(any(x.get('stalled') for x in s.get('stall',[])) for s in history)
+                  row['checkpoints']={str(r):next((s['sums'] for s in history if s['round']==r),None) for r in [10,21,31,45,60,90,120]}
+                  row['final_countries']=last.get('countries',{})
+                  row['initial_countries']=history[0].get('countries',{})
+                  row['country_checkpoints']={str(r):next((s['countries'] for s in history if s['round']==r),None) for r in [10,21,31,45,60,90,120]}
+                  row['native_result']=last.get('result')
+              rows.append(row)
+          counts={k:sum(r['outcome']==k for r in rows) for k in ['japan_win','allies_win','native_japan_defeat','native_win_other','unfinished']}
+          completed=[r['round'] for r in rows if r['outcome']!='unfinished' and r['round'] is not None]
+          summary={'sample_size':30,'counts':counts,'mean_completed_round':statistics.mean(completed) if completed else None,'median_completed_round':statistics.median(completed) if completed else None,'rows':rows}
+          pathlib.Path('balance-summary.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2))
+          lines=['## Conquest 2 historical balance V1 + AI V1: 30-seed balance', '', str(counts), '', '| Seed | Outcome | Round | Japan land | Allies land | Min Japan land | Stall rounds |','|---:|---|---:|---:|---:|---:|---:|']
+          for r in rows:
+              lines.append('| '+' | '.join(str(r.get(k,'')) for k in ['seed','outcome','round','japan_land','allies_land','min_japan_land','stall_rounds'])+' |')
+          report='\n'.join(lines)+'\n'
+          print(report)
+          pathlib.Path('balance-summary.md').write_text(report)
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:f.write(report)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wc2-conquest2-historical-v1-30-seed-summary
+          path: |
+            balance-summary.json
+            balance-summary.md
