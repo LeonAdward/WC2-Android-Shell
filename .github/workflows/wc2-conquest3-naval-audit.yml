@@ -1,0 +1,31 @@
+name: Extract verified map topology for conquest 3 naval audit
+on:
+  push:
+    branches: ['test/conquest3-naval-audit']
+    paths: ['.github/workflows/wc2-conquest3-naval-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download same game release and verify map data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download wc2-babylon-3 -R "$GITHUB_REPOSITORY" -p '*.apk' -O game.apk
+          unzip -q game.apk 'assets/wc2/expanded/map.json' 'assets/wc2/expanded/area1.bin' 'assets/wc2/expanded/adjion1.bin' 'assets/Code/original_map_loader.js' 'assets/wc2/expanded/areatax1.xml' 'assets/wc2/armydef.xml' 'assets/wc2/stringtable_cn.xml' 'assets/wc2/expanded/areamark1.raw'
+          cd assets
+          cat <<'HASH' | sha256sum -c -
+          a551f0254e965cf2f2a3487f3ed941a599af1e5190692d8fd7a4fbed5dbf3473  wc2/expanded/map.json
+          b66f3dec1c696b9b652d6ee77083e03ac49c2b8a40112af09cad18f5f4ff9fe6  wc2/expanded/area1.bin
+          80b729d6d8fdf6ca3cbb393ccb88b9771ad7e663296a20376a2519015ddb4548  wc2/expanded/adjion1.bin
+          b47290ac0a4b999a1c20f2f4055de3ef953f3aba824f9523d964ed409dc774c7  Code/original_map_loader.js
+          c9c38d2cd97c2db592bb5347dc15aa94b096fd50bebb8782277bf4dda901de6c  wc2/expanded/areamark1.raw
+          HASH
+      - uses: actions/upload-artifact@v4
+        with:
+          name: conquest3-map-topology
+          path: assets
