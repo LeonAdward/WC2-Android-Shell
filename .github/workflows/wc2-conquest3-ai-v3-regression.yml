@@ -1,0 +1,241 @@
+name: Conquest 3 AI V3 allied landing regression seed 17
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag containing the baseline APK
+        required: true
+        default: wc2-babylon-3
+  push:
+    branches: ['test/conquest3-ai-v3-regression']
+    paths: ['.github/workflows/wc2-conquest3-ai-v3-regression.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      compatible: ${{ steps.verify.outputs.compatible }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download baseline and verify logic assets
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag || 'wc2-babylon-3' }}
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p '*.apk' -O game.apk
+          sha256sum game.apk | tee version.txt
+          unzip -q game.apk 'assets/*'
+          python3 tests/reconstruct_1939_baseline.py
+          cd assets
+          cat > ../expected.sha256 <<'HASHES'
+          b6a7645c2407cc2f33b6ad3b59f52ec4c7a470979a2f7c5793dffa81ed505f0e  Code/gamecore.js
+          bd760c42062ea0b9f76b3028b93856351a1bf830124998ec1b2e1e10a958dc67  Code/ai_strategy_planner.js
+          ef63b4d759e8db3909f3109be8222a56d606b95ad2e747ac9276f99d0db14229  Code/xml_loader.js
+          b47290ac0a4b999a1c20f2f4055de3ef953f3aba824f9523d964ed409dc774c7  Code/original_map_loader.js
+          d5169c9bb190f3e0847006882d33c9f3191068ca0836e1ecf3f063c29e74ec4a  wc2/armydef.xml
+          7ff7b06a1a89534fac69490d3d398076e97adbcff4d8680310f3673f8c619b97  wc2/carddef.xml
+          2f501d0eaf9f541fe927a807d6b5172ff5728de42dcdd80ffc3b42fcc67bc208  wc2/commanderdef.xml
+          fe9f4bb802a85715b6d3e694fa145909a6f8836bee32e5ddc2c471eba219c628  wc2/battlelist.xml
+          c878dae416f3a19dfc7cc07bcbe8a299ee75fea4a57e49dc2ad624cd4745c0c7  wc2/stringtable_cn.xml
+          fe8e079d4a12ad9a3baa2855c4613f069665f946e48c1bd93640d6b0ebf508cf  wc2/expanded/conquest_1.xml
+          c60c05f9d1510e3dd1f7f1f494eeb2665ce75113ff3342bccabc34bf1c0baaf3  wc2/expanded/conquest_1.bin
+          a551f0254e965cf2f2a3487f3ed941a599af1e5190692d8fd7a4fbed5dbf3473  wc2/expanded/map.json
+          b66f3dec1c696b9b652d6ee77083e03ac49c2b8a40112af09cad18f5f4ff9fe6  wc2/expanded/area1.bin
+          80b729d6d8fdf6ca3cbb393ccb88b9771ad7e663296a20376a2519015ddb4548  wc2/expanded/adjion1.bin
+          b2857e88b8eec06023a82576dd2aa09e685feb7224bd28471caeef752986260d  wc2/expanded/areatax1.xml
+          c9c38d2cd97c2db592bb5347dc15aa94b096fd50bebb8782277bf4dda901de6c  wc2/expanded/areamark1.raw
+          HASHES
+          if sha256sum -c ../expected.sha256 > ../compatibility.txt 2>&1; then
+            echo compatible=true >> "$GITHUB_OUTPUT"
+          else
+            echo compatible=false >> "$GITHUB_OUTPUT"
+            echo '::error::Release gameplay assets differ from the uploaded test baseline. Publish the matching APK before comparing V2 results.'
+          fi
+          cat ../compatibility.txt
+      - name: Verify exact scenario and mask
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, base64, gzip, hashlib, xml.etree.ElementTree as E
+          p=pathlib.Path('assets/wc2/expanded')
+          d=json.loads(pathlib.Path('tests/conquest3-naval-patched.gz.b64.json').read_text())
+          checks={'xml':'6790d247934d9982182e0adce358a4deed6301dc2adb7b58dbd16bd0edfb8512','bin':'d210e3258d8254ecf69e47cb7a39c5769122af3f345cdf2784c11dfcc549ed2d'}
+          for ext,expected in checks.items():
+              data=gzip.decompress(base64.b64decode(d[ext],validate=True))
+              actual=hashlib.sha256(data).hexdigest()
+              assert actual==expected,(ext,actual,expected)
+              (p/('conquest_3.'+ext)).write_bytes(data)
+              print('conquest_3.'+ext+': OK '+actual)
+          b=(p/'conquest_3.bin').read_bytes()
+          r=E.parse(p/'conquest_3.xml').getroot()
+          ids=[int(a.get('id')) for a in r[1]]
+          assert len(b)==7821 and int.from_bytes(b[:4],'little')==7817 and sum(b[4:])==1091
+          assert len(ids)==len(set(ids))==932 and all(b[i+4] for i in ids)
+          assert sum(a.get('construction')=='port' for a in r[1])==21
+          print('Exact naval patch verified: 1091 enabled areas, 932 explicit, 21 ports.')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: baseline-verification
+          path: |
+            version.txt
+            expected.sha256
+            compatibility.txt
+      - name: Fail incompatible baseline
+        if: steps.verify.outputs.compatible != 'true'
+        run: exit 1
+  balance:
+    needs: verify
+    if: needs.verify.outputs.compatible == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [17]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify game
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag || 'wc2-babylon-3' }}
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p '*.apk' -O game.apk
+          unzip -q game.apk 'assets/*'
+          python3 tests/reconstruct_1939_baseline.py
+      - uses: actions/download-artifact@v4
+        with:
+          name: baseline-verification
+          path: baseline-verification
+      - name: Install exact patched conquest 3 in test copy
+        run: |
+          (cd assets && sha256sum -c ../baseline-verification/expected.sha256)
+          python3 - <<'PY'
+          import json, pathlib, base64, gzip, hashlib, xml.etree.ElementTree as E
+          p=pathlib.Path('assets/wc2/expanded')
+          d=json.loads(pathlib.Path('tests/conquest3-naval-patched.gz.b64.json').read_text())
+          checks={'xml':'6790d247934d9982182e0adce358a4deed6301dc2adb7b58dbd16bd0edfb8512','bin':'d210e3258d8254ecf69e47cb7a39c5769122af3f345cdf2784c11dfcc549ed2d'}
+          for ext,expected in checks.items():
+              data=gzip.decompress(base64.b64decode(d[ext],validate=True))
+              actual=hashlib.sha256(data).hexdigest()
+              assert actual==expected,(ext,actual,expected)
+              (p/('conquest_3.'+ext)).write_bytes(data)
+              print('conquest_3.'+ext+': OK '+actual)
+          b=(p/'conquest_3.bin').read_bytes()
+          r=E.parse(p/'conquest_3.xml').getroot()
+          ids=[int(a.get('id')) for a in r[1]]
+          assert len(b)==7821 and int.from_bytes(b[:4],'little')==7817 and sum(b[4:])==1091
+          assert len(ids)==len(set(ids))==932 and all(b[i+4] for i in ids)
+          assert sum(a.get('construction')=='port' for a in r[1])==21
+          print('Exact naval patch verified: 1091 enabled areas, 932 explicit, 21 ports.')
+          PY
+      - name: Apply exact AI anti-stalemate V1 patch and verify
+        run: |
+          base64 -d tests/ai-anti-stalemate-v1.diff.gz.b64 | gzip -dc > /tmp/wc2-ai.diff
+          patch --batch --fuzz=0 -p0 < /tmp/wc2-ai.diff
+          echo 'ca43f777b2e0c4758b056666b8703450cce141d5c631b73dad2c45ffa8dfe392  assets/Code/gamecore.js' | sha256sum -c -
+          echo 'fea8236467bc3bc8417b29ada5f0aa494897ec2971a2aca5284e8225f229a486  assets/Code/ai_strategy_planner.js' | sha256sum -c -
+          node --check assets/Code/gamecore.js
+          node --check assets/Code/ai_strategy_planner.js
+      - name: Apply exact AI V2 delta and verify
+        run: |
+          base64 -d tests/ai-residual-v2.diff.gz.b64 | gzip -dc > /tmp/wc2-ai-v2.diff
+          patch --batch --fuzz=0 -p0 < /tmp/wc2-ai-v2.diff
+          echo '16af04363e3c36b251376975f7ab39b659d5a9c53777b20b2f9e4cdb5be7cc8f  assets/Code/gamecore.js' | sha256sum -c -
+          echo 'fea8236467bc3bc8417b29ada5f0aa494897ec2971a2aca5284e8225f229a486  assets/Code/ai_strategy_planner.js' | sha256sum -c -
+          node --check assets/Code/gamecore.js
+          node --check assets/Code/ai_strategy_planner.js
+      - name: Apply AI V3 allied lane patch
+        run: |
+          base64 -d tests/ai-ally-landing-v3.diff.gz.b64 | gzip -dc > /tmp/wc2-ai-v3.diff
+          patch --batch --fuzz=0 -p0 < /tmp/wc2-ai-v3.diff
+          echo '6eb3cf076fd50a1a64cc76c751bc9cf83d47063fad0a462ce806be10f8404532  assets/Code/gamecore.js' | sha256sum -c -
+          node --check assets/Code/gamecore.js
+      - name: Play real game engine in Chromium until native outcome or round 300
+        env:
+          SEED: ${{ matrix.seed }}
+        run: |
+          npm install playwright-core@1.56.1
+          cat > assets/balance-test.html <<'HTML'
+          <!doctype html><script src="Code/xml_loader.js"></script><script src="Code/original_map_loader.js"></script><script src="Code/ai_strategy_planner.js"></script><script src="Code/gamecore.js"></script><script>
+          let g,actions={},cleanupActions=[],cleanupSet=new WeakSet();
+          window.initTest=async seed=>{
+            await WC2_XML.ready;await WC2_XML.loadStage('conquest_3');
+            const {geometry}=await WC2OriginalMap.get();
+            const s=WC2_SCENARIOS.stages.conquest_3;
+            let n=seed>>>0;Math.random=()=>{n=(Math.imul(1664525,n)+1013904223)>>>0;return n/4294967296;};
+            window.WC2_PROFILE={level:WC2_SCENARIOS.commanders[s.countries.find(c=>c.id==='gb').commander]?.rank??8,warMedal:[0,0,0,0,0,0]};
+            g=new WC2Core.Game('conquest_3','gb',geometry,WC2_SCENARIOS,WC2_ENABLE);
+            g.player.taxRate=Number(s.countries.find(c=>c.id==='gb').taxfactor);
+            const original=g.aiResidualOccupationAction;
+            g.aiResidualOccupationAction=function(...args){const a=original.apply(this,args);if(a)cleanupSet.add(a);return a;};
+            for(const c of g.countries){const row=s.countries.find(x=>x.id===c.id);if(c.taxRate!==Number(row.taxfactor))throw Error('AI tax rate mismatch '+c.id);}
+            return stats();
+          };
+          function stats(){
+            const p={};for(const c of g.countries)p[c.id]={land:0,sea:0,units:0,hp:0,money:c.money,industry:c.industry,alliance:c.alliance,defeated:c.defeated,taxRate:c.taxRate,income:c.defeated?{money:0,industry:0}:g.income(c)};
+            for(const a of g.areas)if(a.enabled&&a.country){const x=p[a.country.id];x[a.sea?'sea':'land']++;x.units+=a.armies.length;for(const u of a.armies)x.hp+=u.hp;}
+            const sums={a:0,b:0};for(const x of Object.values(p))if(x.alliance in sums)sums[x.alliance]+=x.land;
+            const residual={};for(const side of ['a','b'])if(sums[side]<=5){residual[side]=g.areas.filter(a=>a.enabled&&!a.sea&&a.country?.alliance===side).map(a=>({id:a.id??a.index??g.areas.indexOf(a),country:a.country.id,units:a.armies.length,construction:a.construction?.id??a.construction?.type??(typeof a.construction==='string'?a.construction:null)}));}
+            const economic={a:{money:0,industry:0,total:0},b:{money:0,industry:0,total:0}};
+            for(const c of Object.values(p)){const e=economic[c.alliance];if(e){e.money+=c.income.money;e.industry+=c.income.industry;e.total+=c.income.money+c.income.industry;}}
+            return {round:g.round,ended:g.ended,result:g.result,sums,countries:p,actions,residual,economic,cleanupActions:cleanupActions.slice(),germany:p.de,gate4178:g.areas[4178]?.country?.id,target4243:g.areas[4243]?.country?.id,stall:[...(g._aiStallHistory||[])].map(([id,x])=>({id,quiet:x.quiet,stalled:x.stalled,rotated:x.rotated.size,vacated:x.vacated.size}))};
+          }
+          window.step=()=>{
+            const it=g.animatedTurnActions(true);let x=it.next();
+            while(!x.done){const a=x.value;let ok=true;if(a.kind==='countryBegin'){const c=g.currentCountry;const planner=WC2StrategyPlanner;g._aiStaticTopology ||=planner.topology(g);g.setStrategicPlan(planner.compute(g._aiStaticTopology,planner.snapshot(g,c)),c);}else if(a.kind!=='countryEnd'){ok=g.executeAiAction(a).ok;if(ok){actions[a.country]=(actions[a.country]||0)+1;if(cleanupSet.has(a))cleanupActions.push({round:g.round,country:a.country,kind:a.kind,from:a.from,to:a.to,target:a.target,card:a.card,uid:a.uid});}}x=it.next(ok);}
+            return stats();
+          };
+          </script>
+          HTML
+          python3 -m http.server 8080 --directory assets > server.log 2>&1 &
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright-core';
+          import fs from 'node:fs';
+          const browser=await chromium.launch({channel:'chrome',args:['--disable-background-timer-throttling','--disable-renderer-backgrounding']});
+          const seed=Number(process.env.SEED);
+          try{
+            const page=await browser.newPage();
+            page.on('pageerror',e=>console.error(e));
+            await page.goto('http://localhost:8080/balance-test.html');
+            let s=await page.evaluate(seed=>initTest(seed),seed);
+            const expected={am:11,gb:32,fr:2,ca:2,de:257,ru:336,fl:56,se:54,es:31,pt:6,ch:3,tr:21,it:46,hu:12,ro:22,bg:12};
+            console.log('Initial state',JSON.stringify(s));
+            for(const [id,count] of Object.entries(expected))if(!s.countries[id]||s.countries[id].land+s.countries[id].sea!==count)throw Error('Unexpected initial territory '+id+' '+JSON.stringify(s.countries[id]));
+            const init={am:[29,1600,950,'b'],gb:[39,800,500,'b'],fr:[7,320,160,'b'],ca:[7,380,200,'b'],de:[83,800,520,'a'],ru:[73,950,650,'b'],fl:[15,230,100,'a'],se:[5,180,90,'n'],es:[8,150,70,'n'],pt:[2,80,30,'n'],ch:[3,110,50,'n'],tr:[5,160,70,'n'],it:[37,450,230,'a'],hu:[7,200,105,'a'],ro:[11,250,140,'a'],bg:[5,140,65,'a']};
+            for(const [id,expected] of Object.entries(init)){
+              const c=s.countries[id];
+              if(JSON.stringify([c.units,c.money,c.industry,c.alliance])!==JSON.stringify(expected))throw Error('Unexpected patched initial state '+id+' '+JSON.stringify(c));
+            }
+            for(;;){
+              fs.appendFileSync('rounds.jsonl',JSON.stringify(s)+'\n');
+              console.log(seed,s.round,s.sums,JSON.stringify(s.result),'economy',JSON.stringify(s.economic),'cleanup',s.cleanupActions.length,'Germany',s.germany.land,s.germany.units,s.germany.defeated,'gate',s.gate4178,'target',s.target4243,'stall',JSON.stringify(s.stall.filter(x=>x.stalled)));
+              if(s.ended){console.log('CLEANUP',JSON.stringify(s.cleanupActions));fs.writeFileSync('result.json',JSON.stringify({seed,...s},null,2));break;}
+              if(s.round>=300){
+                const a=s.economic.a.total,b=s.economic.b.total;
+                const outcome=a>b?'axis_economic_win':a<b?'allies_economic_win':'economic_draw';
+                fs.writeFileSync('result.json',JSON.stringify({seed,...s,adjudication:{method:'round_300_income',outcome,economic:s.economic}},null,2));
+                console.log('ROUND300',outcome,JSON.stringify(s.economic),JSON.stringify(s.residual));break;
+              }
+              let timer;
+              try{
+                s=await Promise.race([page.evaluate(()=>step()),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('single round exceeds 60 seconds')),60000)})]);
+              }catch(e){
+                fs.writeFileSync('diagnostic.json',JSON.stringify({seed,reason:'round_execution_error',message:String(e),...s},null,2));
+                console.error(e);break;
+              }finally{clearTimeout(timer);}
+            }
+          }finally{await browser.close();}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wc2-conquest3-ai-v3-regression-seed-${{ matrix.seed }}
+          path: |
+            rounds.jsonl
+            result.json
+            diagnostic.json
+            server.log
