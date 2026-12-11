@@ -1,4 +1,4 @@
-name: WC2 exact uploaded conquest 4 + AI V3 - 30 seeds
+name: WC2 conquest 4 balance V1 + AI V3 - 30 seeds
 on:
   workflow_dispatch:
     inputs:
@@ -7,7 +7,7 @@ on:
         required: true
         default: wc2-babylon-3
   push:
-    branches: ['test/conquest4-ai-v3-300']
+    branches: ['test/conquest4-balance-v1']
     paths: ['.github/workflows/wc2-conquest4-ai-v3-300.yml']
 permissions:
   contents: read
@@ -75,6 +75,45 @@ jobs:
           assert len(ids)==len(set(ids))==275 and all(b[i+4] for i in ids)
           assert sum(a.get('construction')=='port' for a in r[1])==10
           print('Exact uploaded scenario verified: 319 enabled areas, 275 explicit, 10 ports.')
+          # Apply balance V1 only after verifying the original uploaded XML and BIN.
+          import re
+          x=p/'conquest_4.xml'
+          original=x.read_bytes()
+          root=E.fromstring(original)
+          countries={c.get('id'):c for c in root[0]}
+          areas={a.get('id'):a for a in root[1]}
+          source=original.decode('utf-8')
+          for country,old,new in [('am','4.000000','2.500000'),('it','1.200000','1.500000'),('es','1.000000','1.200000')]:
+              assert countries[country].get('taxfactor')==old
+              pattern=r'(<country\b[^>]*\bid="'+country+r'"[^>]*\btaxfactor=")'+re.escape(old)+r'(")'
+              source,n=re.subn(pattern,lambda m:m[1]+new+m[2],source)
+              assert n==1,(country,n)
+          for aid in ['4701','4740','4855']:
+              a=areas[aid]
+              assert a.get('country')=='de' and a.get('construction')=='none' and len(a)==0
+              pattern=r'(<area\b[^>]*\bid="'+aid+r'"[^>]*?)/>'
+              source,n=re.subn(pattern,lambda m:m[1]+'><army type="infantry" level="1" cards="0"/></area>',source)
+              assert n==1,(aid,n)
+          for aid,kind,old,new in [('3936','infantry','1','2'),('3936','artillery','0','1'),('4378','infantry','1','2')]:
+              a=areas[aid]
+              assert a.get('country')=='de' and a.get('construction')=='city'
+              assert sum(u.get('type')==kind and u.get('level')==old for u in a)==1
+              pattern=r'(<area\b[^>]*\bid="'+aid+r'"[^>]*>[^<]*(?:<army\b[^>]*?/>)*?<army\b[^>]*\btype="'+kind+r'"[^>]*\blevel=")'+old+r'(")'
+              source,n=re.subn(pattern,lambda m:m[1]+new+m[2],source)
+              assert n==1,(aid,kind,n)
+          data=source.encode('utf-8')
+          modified=E.fromstring(data)
+          assert [a.attrib for a in root[1]]==[a.attrib for a in modified[1]]
+          assert sum(len(a) for a in modified[1] if a.get('country')=='de')==31
+          assert sum(len(a) for a in modified[1])==sum(len(a) for a in root[1])+3
+          assert all(E.tostring(a)==E.tostring(c) for a,c in zip(root[1],modified[1]) if a.get('id') not in {'4701','4740','4855','3936','4378'})
+          assert next(c for c in modified[0] if c.get('id')=='tr').get('aiEntryRound')=='4'
+          x.write_bytes(data)
+          pathlib.Path('conquest_4_balance.xml').write_bytes(data)
+          pathlib.Path('balance-xml.sha256').write_text(hashlib.sha256(data).hexdigest()+'\n')
+          print('BALANCE V1 XML SHA256',hashlib.sha256(data).hexdigest())
+          print('Changed taxfactor am=2.5 it=1.5 es=1.2; German garrisons 4701/4740/4855; city defender upgrades 3936/4378.')
+
           PY
       - uses: actions/upload-artifact@v4
         if: always()
@@ -84,6 +123,8 @@ jobs:
             version.txt
             expected.sha256
             compatibility.txt
+            conquest_4_balance.xml
+            balance-xml.sha256
       - name: Fail incompatible baseline
         if: steps.verify.outputs.compatible != 'true'
         run: exit 1
@@ -110,7 +151,7 @@ jobs:
         with:
           name: baseline-verification
           path: baseline-verification
-      - name: Install exact patched conquest 3 in test copy
+      - name: Verify original conquest 4 and apply balance V1
         run: |
           (cd assets && sha256sum -c ../baseline-verification/expected.sha256)
           python3 - <<'PY'
@@ -131,7 +172,50 @@ jobs:
           assert len(ids)==len(set(ids))==275 and all(b[i+4] for i in ids)
           assert sum(a.get('construction')=='port' for a in r[1])==10
           print('Exact uploaded scenario verified: 319 enabled areas, 275 explicit, 10 ports.')
+          # Apply balance V1 only after verifying the original uploaded XML and BIN.
+          import re
+          x=p/'conquest_4.xml'
+          original=x.read_bytes()
+          root=E.fromstring(original)
+          countries={c.get('id'):c for c in root[0]}
+          areas={a.get('id'):a for a in root[1]}
+          source=original.decode('utf-8')
+          for country,old,new in [('am','4.000000','2.500000'),('it','1.200000','1.500000'),('es','1.000000','1.200000')]:
+              assert countries[country].get('taxfactor')==old
+              pattern=r'(<country\b[^>]*\bid="'+country+r'"[^>]*\btaxfactor=")'+re.escape(old)+r'(")'
+              source,n=re.subn(pattern,lambda m:m[1]+new+m[2],source)
+              assert n==1,(country,n)
+          for aid in ['4701','4740','4855']:
+              a=areas[aid]
+              assert a.get('country')=='de' and a.get('construction')=='none' and len(a)==0
+              pattern=r'(<area\b[^>]*\bid="'+aid+r'"[^>]*?)/>'
+              source,n=re.subn(pattern,lambda m:m[1]+'><army type="infantry" level="1" cards="0"/></area>',source)
+              assert n==1,(aid,n)
+          for aid,kind,old,new in [('3936','infantry','1','2'),('3936','artillery','0','1'),('4378','infantry','1','2')]:
+              a=areas[aid]
+              assert a.get('country')=='de' and a.get('construction')=='city'
+              assert sum(u.get('type')==kind and u.get('level')==old for u in a)==1
+              pattern=r'(<area\b[^>]*\bid="'+aid+r'"[^>]*>[^<]*(?:<army\b[^>]*?/>)*?<army\b[^>]*\btype="'+kind+r'"[^>]*\blevel=")'+old+r'(")'
+              source,n=re.subn(pattern,lambda m:m[1]+new+m[2],source)
+              assert n==1,(aid,kind,n)
+          data=source.encode('utf-8')
+          modified=E.fromstring(data)
+          assert [a.attrib for a in root[1]]==[a.attrib for a in modified[1]]
+          assert sum(len(a) for a in modified[1] if a.get('country')=='de')==31
+          assert sum(len(a) for a in modified[1])==sum(len(a) for a in root[1])+3
+          assert all(E.tostring(a)==E.tostring(c) for a,c in zip(root[1],modified[1]) if a.get('id') not in {'4701','4740','4855','3936','4378'})
+          assert next(c for c in modified[0] if c.get('id')=='tr').get('aiEntryRound')=='4'
+          x.write_bytes(data)
+          pathlib.Path('conquest_4_balance.xml').write_bytes(data)
+          pathlib.Path('balance-xml.sha256').write_text(hashlib.sha256(data).hexdigest()+'\n')
+          print('BALANCE V1 XML SHA256',hashlib.sha256(data).hexdigest())
+          print('Changed taxfactor am=2.5 it=1.5 es=1.2; German garrisons 4701/4740/4855; city defender upgrades 3936/4378.')
+
           PY
+      - name: Verify balance XML matches verification job
+        run: |
+          cmp conquest_4_balance.xml baseline-verification/conquest_4_balance.xml
+          cmp balance-xml.sha256 baseline-verification/balance-xml.sha256
       - name: Apply exact AI anti-stalemate V1 patch and verify
         run: |
           base64 -d tests/ai-anti-stalemate-v1.diff.gz.b64 | gzip -dc > /tmp/wc2-ai.diff
@@ -191,6 +275,10 @@ jobs:
             const original=g.aiResidualOccupationAction;
             g.aiResidualOccupationAction=function(...args){const a=original.apply(this,args);if(a)cleanupSet.add(a);return a;};
             for(const c of g.countries){const row=s.countries.find(x=>x.id===c.id);if(c.taxRate!==Number(row.taxfactor))throw Error('AI tax rate mismatch '+c.id);}
+            for(const id of [4701,4740,4855]){
+              const a=g.areas.find((a,i)=>a&&(a.id??a.index??i)===id);
+              if(!a||!a.enabled||a.sea||a.country?.id!=='de'||!a.armies.length)throw Error('Invalid German land garrison '+id);
+            }
             return stats();
           };
           function stats(){
@@ -225,7 +313,7 @@ jobs:
             if(s.enabled!==319)throw Error('Unexpected enabled count '+s.enabled);
             if(s.countries.tr.alliance!=='n')throw Error('Turkey entry rule not retained');
             for(const [id,count] of Object.entries(expected))if(!s.countries[id]||s.countries[id].land+s.countries[id].sea!==count)throw Error('Unexpected initial territory '+id+' '+JSON.stringify(s.countries[id]));
-            const init={de:[28,750,440,'a'],gb:[49,800,470,'b'],fr:[22,350,180,'b'],it:[43,600,320,'a'],es:[18,260,130,'a'],tr:[11,220,100,'n'],pt:[5,90,45,'n'],am:[31,1050,620,'b'],bg:[4,120,60,'a']};
+            const init={de:[31,750,440,'a'],gb:[49,800,470,'b'],fr:[22,350,180,'b'],it:[43,600,320,'a'],es:[18,260,130,'a'],tr:[11,220,100,'n'],pt:[5,90,45,'n'],am:[31,1050,620,'b'],bg:[4,120,60,'a']};
             for(const [id,expected] of Object.entries(init)){
               const c=s.countries[id];
               if(JSON.stringify([c.units,c.money,c.industry,c.alliance])!==JSON.stringify(expected))throw Error('Unexpected patched initial state '+id+' '+JSON.stringify(c));
@@ -253,7 +341,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: wc2-conquest4-ai-v3-300-seed-${{ matrix.seed }}
+          name: wc2-conquest4-balance-v1-seed-${{ matrix.seed }}
           path: |
             rounds.jsonl
             result.json
@@ -267,7 +355,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: wc2-conquest4-ai-v3-300-seed-*
+          pattern: wc2-conquest4-balance-v1-seed-*
           path: results
       - name: Summarize all 30 outcomes without classifying timeouts as losses
         run: |
@@ -275,7 +363,7 @@ jobs:
           import json, pathlib, statistics, os
           rows=[]
           for seed in range(1,31):
-              folder=pathlib.Path('results')/f'wc2-conquest4-ai-v3-300-seed-{seed}'
+              folder=pathlib.Path('results')/f'wc2-conquest4-balance-v1-seed-{seed}'
               final=folder/'result.json'
               log=folder/'rounds.jsonl'
               history=[]
@@ -316,13 +404,14 @@ jobs:
                   row['germany_min_land_first20']=min(s['countries']['de']['land'] for s in history if s['round']<=20)
                   row['germany_defeat_round']=next((s['round'] for s in history if s['countries']['de']['defeated']),None)
                   row['germany_final_land']=last['countries']['de']['land']
+                  row['turkey_entry_round']=next((s['round'] for s in history if s['countries']['tr']['alliance']=='b'),None)
                   row['defeat_rounds']={id:next((s['round'] for s in history if s['countries'][id]['defeated']),None) for id in history[0]['countries']}
               rows.append(row)
           counts={k:sum(r['outcome']==k for r in rows) for k in ['axis_win','allies_win','coalition_draw','axis_economic_win','allies_economic_win','economic_draw','unfinished']}
           completed=[r['round'] for r in rows if r['outcome']!='unfinished' and r['round'] is not None]
           summary={'sample_size':30,'counts':counts,'mean_completed_round':statistics.mean(completed) if completed else None,'median_completed_round':statistics.median(completed) if completed else None,'rows':rows}
           pathlib.Path('balance-summary.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2))
-          lines=['## Conquest 4 exact upload + AI V3: 30-seed balance', '', str(counts), '', '| Seed | Outcome | Round | Axis land | Allies land | Min Axis land | Stall rounds |','|---:|---|---:|---:|---:|---:|---:|']
+          lines=['## Conquest 4 balance V1 + AI V3: 30-seed balance', '', str(counts), '', '| Seed | Outcome | Round | Axis land | Allies land | Min Axis land | Stall rounds |','|---:|---|---:|---:|---:|---:|---:|']
           for r in rows:
               lines.append('| '+' | '.join(str(r.get(k,'')) for k in ['seed','outcome','round','axis_land','allies_land','min_axis_land','stall_rounds'])+' |')
           report='\n'.join(lines)+'\n'
@@ -332,7 +421,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: wc2-conquest4-ai-v3-300-30-seed-summary
+          name: wc2-conquest4-balance-v1-30-seed-summary
           path: |
             balance-summary.json
             balance-summary.md
