@@ -167,17 +167,27 @@ jobs:
             const target=g.areas.find(a=>a&&(a.id===5688||a.index===5688))||g.areas[5688];
             const id=a=>a?.id??a?.index??g.areas.indexOf(a);
             const simple=(o,depth=1)=>{if(o==null||typeof o!=='object')return typeof o==='function'?'[function]':o;if(depth<0)return {id:o.id??o.index,keys:Object.keys(o).slice(0,25)};if(Array.isArray(o))return o.slice(0,40).map(x=>simple(x,depth-1));return Object.fromEntries(Object.entries(o).slice(0,100).map(([k,v])=>[k,simple(v,depth-1)]));};
-            const relevant=/move|path|reach|target|goal|capture|occup|adj|neighbor|transport|land|vacat|stall|block|pass|deploy|build|tax|income|strateg/i;
+            const relevant=/move|path|reach|target|goal|capture|occup|adj|neighbor|transport|land|vacat|stall|block|pass|deploy|build|tax|income|strateg|contain|garrison|drop|draft|^own$|stack|airbase/i;
             const methods={};for(let p=Object.getPrototypeOf(g);p&&p!==Object.prototype;p=Object.getPrototypeOf(p)){for(const k of Object.getOwnPropertyNames(p)){const f=Object.getOwnPropertyDescriptor(p,k)?.value;if(typeof f==='function'&&relevant.test(k))methods[k]=f.toString().slice(0,18000);}}
             const plan=Object.fromEntries(Object.entries(WC2StrategyPlanner).filter(([k,v])=>typeof v==='function').map(([k,v])=>[k,v.toString().slice(0,20000)]));
             const near={};for(const [k,v] of Object.entries(target||{})){if(/adj|neighbor|link|connect/i.test(k))near[k]=simple(v,2);}
             const structures={};for(const [k,v] of Object.entries(g)){if(/adj|neighbor|map|geom|topolog|plan/i.test(k)){structures[k]={keys:Object.keys(v||{}).slice(0,30),at5688:simple(v?.[5688],1),arrayEntries:Object.fromEntries(Object.entries(v||{}).filter(([n,o])=>/adj|neighbor|link|areas/i.test(n)).slice(0,12).map(([n,o])=>[n,simple(o?.[5688],2)]))};}}
             const neighborhood=g.areas.filter(a=>a&&Math.abs(id(a)-5688)<=30).map(a=>({id:id(a),sea:a.sea,enabled:a.enabled,country:a.country?.id,armies:a.armies?.map(u=>({type:u.type?.id??u.type?.name??u.type,level:u.level,hp:u.hp})),adj:Object.fromEntries(Object.entries(a).filter(([k])=>/adj|neighbor|link/i.test(k)).map(([k,v])=>[k,simple(v,1)]))}));
-            return {round:g.round,stats:stats(),target:simple(target,2),near,structures,neighborhood,methodNames:Object.keys(methods),methods,plan};
+            return {round:g.round,stats:stats(),target:simple(target,2),near,structures,neighborhood,methodNames:Object.keys(methods),methods,plan,live:window.last5688};
+          };
+          window.capture5688=(c)=>{
+            const ids=[5688,5607], target=g.areas[5688],port=g.areas[5607],p=g.aiStrategicPlan;
+            const incoming=g.areas.filter(a=>a?.enabled&&a.neighbors.includes(5688)).map(a=>a.id);
+            const portIncoming=g.areas.filter(a=>a?.enabled&&a.neighbors.includes(5607)).map(a=>a.id);
+            for(const id of [...incoming,...portIncoming,...port.neighbors])if(!ids.includes(id))ids.push(id);
+            const safely=f=>{try{return f()}catch(e){return 'ERROR '+String(e)}};
+            const areas=ids.map(id=>{const a=g.areas[id];return {id,enabled:a.enabled,sea:a.sea,owner:a.country?.id,neighbors:a.neighbors,construction:a.construction,slots:safely(()=>g.stackSlotsUsed(a)),routes:Object.fromEntries(['landDist','landGoal','seaDist','seaGoal','amphibDist','amphibGoal','navalCoastDist','navalCoastGoal'].map(k=>[k,p?.[k]?.[id]])),units:a.armies.map((u,i)=>({uid:u.uid,type:u.type,cards:u.cards,active:u.active,movement:u.movement,hp:u.hp,legal:a.country===c?safely(()=>Array.from(g.reachable(id,i).move)):null,canContainTarget:safely(()=>g.canContain(target,u,a)),canContainPort:safely(()=>g.canContain(port,u,a)),garrison:safely(()=>g.aiPreservesGarrison(c,a,u,'move',target))}))};});
+            const airports=g.areas.filter(a=>a?.enabled&&a.country===c&&g.airbase(a)).map(a=>({id:a.id,distance:Math.hypot(a.constructionPos[0]-target.army[0],a.constructionPos[1]-target.army[1])})).sort((a,b)=>a.distance-b.distance).slice(0,6);
+            return {round:g.round,currentCountry:g.currentCountry?.id,areas,incoming,portIncoming,objectives:p?.objectives,dropTargets:safely(()=>g.aiAirportLandingTargets(c)),airportRange:safely(()=>g.airportRange(c)),airports,canDrop:safely(()=>g.canDropInfantry(c,target)),blocked:safely(()=>g.isOccupationBlocked(c,target))};
           };
           window.step=()=>{
             const it=g.animatedTurnActions(true);let x=it.next();
-            while(!x.done){const a=x.value;let ok=true;if(a.kind==='countryBegin'){const c=g.currentCountry;const planner=WC2StrategyPlanner;g._aiStaticTopology ||=planner.topology(g);g.setStrategicPlan(planner.compute(g._aiStaticTopology,planner.snapshot(g,c)),c);}else if(a.kind!=='countryEnd'){ok=g.executeAiAction(a).ok;if(ok)actions[a.country]=(actions[a.country]||0)+1;}x=it.next(ok);}
+            while(!x.done){const a=x.value;let ok=true;if(a.kind==='countryBegin'){const c=g.currentCountry;const planner=WC2StrategyPlanner;g._aiStaticTopology ||=planner.topology(g);g.setStrategicPlan(planner.compute(g._aiStaticTopology,planner.snapshot(g,c)),c);if(c.id==='ja'&&g.round>=44){window.last5688=window.capture5688(c);}}else if(a.kind!=='countryEnd'){ok=g.executeAiAction(a).ok;if(ok)actions[a.country]=(actions[a.country]||0)+1;}x=it.next(ok);}
             return stats();
           };
           </script>
@@ -212,7 +222,7 @@ jobs:
               const emptyRemnant=Object.values(s.countries).filter(c=>c.alliance==='b').reduce((n,c)=>n+c.units,0)===0&&s.sums.b>0&&s.sums.b<=5;
               const emptyJapan=s.countries.ja.units===0&&s.sums.a>0&&s.sums.a<=5;
               if((unchanged>=12&&(emptyRemnant||emptyJapan))||unchanged>=200||s.round>=500){
-                const reason=unchanged>=100&&(emptyRemnant||emptyJapan)?'empty_remnant_12_unchanged':unchanged>=200?'territory_200_unchanged':'round_limit_500';
+                const reason=unchanged>=12&&(emptyRemnant||emptyJapan)?'empty_remnant_12_unchanged':unchanged>=200?'territory_200_unchanged':'round_limit_500';
                 fs.writeFileSync('diagnostic.json',JSON.stringify({seed,reason,unchanged,...s},null,2));
                 console.log('UNFINISHED',reason,JSON.stringify(s.residual));
                 const dbg=await page.evaluate(()=>inspect5688());
