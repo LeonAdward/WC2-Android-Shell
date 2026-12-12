@@ -12,3 +12,6 @@ JDK 17 / Gradle 8.9 / AGP 8.7.3 / Android SDK 35 / Android 11+。
 
 ### 后续指定：征服4平衡V5
 最新测试以已验证的上传APK核心逻辑为基础，仅将征服4 XML/BIN替换为平衡V5（XML SHA256 `ba94ca2178e38a597d6fc53d1f12c2663c7f925a917b256e06662a979e051ea1`，BIN SHA256 `1eb9a63b94ba3da87efd98dd0c6843f50db4e05673fdd6a9722a236cdae42522`）。完整APK Release尚未替换，测试资源重建不等于完整APK同步。
+
+### 完整 APK 发布工作流
+`Publish complete WC2 APK with Conquest 4 V5` 只允许在全部 4413 个非签名文件的整体 SHA256 清单匹配上传母包+V5 时签名并发布到 `wc2-babylon-4`。默认尝试从旧固定 Release 重建；若有任何未同步资源则生成差异检查清单并停止，不会发布不一致的 APK。也支持手动指定包含原始上传 APK 的 Release 标签与文件名。新签名不保证覆盖安装旧版。
