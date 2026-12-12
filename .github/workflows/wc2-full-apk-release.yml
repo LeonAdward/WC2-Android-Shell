@@ -51,7 +51,8 @@ jobs:
             python3 tests/apply_conquest4_balance_v5.py
             mkdir -p overlay/assets/Code overlay/assets/wc2/expanded
             cp assets/Code/{gamecore,ai_strategy_planner}.js overlay/assets/Code/
-            cp assets/wc2/expanded/conquest_4.{xml,bin} overlay/assets/wc2/expanded/
+            bash tests/reconstruct_uploaded_other_conquests.sh
+            cp assets/wc2/expanded/conquest_{1,2,3,4}.{xml,bin} overlay/assets/wc2/expanded/
             if [ -d tests/full-apk-overlay ]; then cp -a tests/full-apk-overlay/. overlay/; fi
             python3 tests/repack_full_apk.py build source.apk unsigned.apk --overlay overlay
           else
