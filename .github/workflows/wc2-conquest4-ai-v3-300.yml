@@ -1,4 +1,4 @@
-name: WC2 AI stage 2 - deferred hold and lane clearing
+name: WC2 AI stage 3 - saturated front economic investment
 on:
   workflow_dispatch:
     inputs:
@@ -7,7 +7,7 @@ on:
         required: true
         default: wc2-babylon-3
   push:
-    branches: ['test/conquest4-ai-deferred-hold-v2']
+    branches: ['test/conquest4-ai-economic-investment-v3']
     paths: ['.github/workflows/wc2-conquest4-ai-v3-300.yml']
 permissions:
   contents: read
@@ -505,6 +505,22 @@ jobs:
         with:
           name: wc2-ai-deferred-hold-v2-patch
           path: ai-stage2-patch/
+      - name: Apply saturated-front economic investment
+        run: |
+          echo '6c3a0c3c365dd7c261bb2ab91dec6844d5e98e01f32513c8cf72534c1020f2bb  assets/Code/gamecore.js' | sha256sum -c -
+          cp assets/Code/gamecore.js /tmp/gamecore-stage2.js
+          python3 tests/ai_economic_investment_v3.py assets/Code/gamecore.js
+          node --check assets/Code/gamecore.js
+          mkdir -p ai-stage3-patch/assets/Code
+          cp assets/Code/gamecore.js ai-stage3-patch/assets/Code/
+          diff -u --label assets/Code/gamecore.js /tmp/gamecore-stage2.js --label assets/Code/gamecore.js assets/Code/gamecore.js > ai-stage3-patch/gamecore.diff || test "$?" = 1
+          sha256sum assets/Code/gamecore.js > ai-stage3-patch/sha256.txt
+          cp assets/wc2/carddef.xml ai-stage3-patch/carddef-reference.xml
+      - uses: actions/upload-artifact@v4
+        if: matrix.seed == 18
+        with:
+          name: wc2-ai-economic-investment-v3-patch
+          path: ai-stage3-patch/
       - name: Play real game engine in Chromium until native outcome or round 300
         env:
           SEED: ${{ matrix.seed }}
@@ -514,11 +530,11 @@ jobs:
           <!doctype html><script src="Code/xml_loader.js"></script><script src="Code/original_map_loader.js"></script><script src="Code/ai_strategy_planner.js"></script><script src="Code/gamecore.js"></script><script>
           let g,actions={},cleanupActions=[],cleanupSet=new WeakSet();
           let trace={},lastMoves=new Map();
-          function areaMeta(a){return a?{id:a.id,owner:a.country?.id??null,alliance:a.country?.alliance??null,sea:!!a.sea,units:a.armies.length,hp:a.armies.reduce((s,u)=>s+u.hp,0)}:null;}
+          function areaMeta(a){return a?{id:a.id,owner:a.country?.id??null,alliance:a.country?.alliance??null,sea:!!a.sea,construction:a.construction,level:a.level,units:a.armies.length,hp:a.armies.reduce((s,u)=>s+u.hp,0)}:null;}
           function traceBefore(a){
             const from=g.areas[a.from],to=g.areas[a.to??a.target];
             const u=from?.armies.find(u=>u.uid===a.uid)??from?.armies[a.armyIndex];
-            return {from:areaMeta(from),to:areaMeta(to),uid:a.uid??u?.uid??null,type:u?.type??null};
+            return {from:areaMeta(from),to:areaMeta(to),uid:a.uid??u?.uid??null,type:u?.type??null,tech:g.currentCountry.tech,techTurn:g.currentCountry.techTurn,money:g.currentCountry.money,industry:g.currentCountry.industry,front:g._aiEconomicFront?.get(g.currentCountry.id)};
           }
           function traceAfter(a,b,ok){
             const cid=a.country??g.currentCountry?.id??'unknown';
@@ -526,6 +542,9 @@ jobs:
             const add=(m,k)=>{const x=m[k]??={ok:0,failed:0};x[ok?'ok':'failed']++};
             add(t.kinds,String(a.kind));
             if(a.kind==='card')add(t.cards,String(a.card));
+            if(a.kind==='card'&&[14,15,21].includes(a.card)){
+              (t.economicCards??=[]).push({card:a.card,target:a.target,ok:!!ok,priority:!!a.stage3Investment,front:b.front??null,before:b.to,after:areaMeta(g.areas[a.target]),techBefore:b.tech,techAfter:g.currentCountry.tech,techTurnBefore:b.techTurn,techTurnAfter:g.currentCountry.techTurn,moneySpent:b.money-g.currentCountry.money,industrySpent:b.industry-g.currentCountry.industry});
+            }
             if(!ok){if(t.samples.length<25)t.samples.push({reason:'failed',kind:a.kind,from:a.from,to:a.to,target:a.target,card:a.card,uid:b.uid});return;}
             const after=areaMeta(g.areas[a.to??a.target]);
             if(after&&b.to&&after.owner!==b.to.owner&&after.owner===cid){
@@ -628,7 +647,7 @@ jobs:
             return stats();
           };
           function stats(){
-            const p={};for(const c of g.countries)p[c.id]={land:0,sea:0,units:0,hp:0,money:c.money,industry:c.industry,alliance:c.alliance,defeated:c.defeated,taxRate:c.taxRate,income:c.defeated?{money:0,industry:0}:g.income(c)};
+            const p={};for(const c of g.countries)p[c.id]={land:0,sea:0,units:0,hp:0,money:c.money,industry:c.industry,alliance:c.alliance,defeated:c.defeated,taxRate:c.taxRate,tech:c.tech,techTurn:c.techTurn,income:c.defeated?{money:0,industry:0}:g.income(c)};
             for(const a of g.areas)if(a.enabled&&a.country){const x=p[a.country.id];x[a.sea?'sea':'land']++;x.units+=a.armies.length;for(const u of a.armies)x.hp+=u.hp;}
             const sums={a:0,b:0};for(const x of Object.values(p))if(x.alliance in sums)sums[x.alliance]+=x.land;
             const residual={};for(const side of ['a','b'])if(sums[side]<=5){residual[side]=g.areas.filter(a=>a.enabled&&!a.sea&&a.country?.alliance===side).map(a=>({id:a.id??a.index??g.areas.indexOf(a),country:a.country.id,units:a.armies.length,construction:a.construction?.id??a.construction?.type??(typeof a.construction==='string'?a.construction:null)}));}
@@ -694,7 +713,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: wc2-ai-deferred-hold-v2-seed-${{ matrix.seed }}
+          name: wc2-ai-economic-investment-v3-seed-${{ matrix.seed }}
           path: |
             rounds.jsonl
             result.json
@@ -711,15 +730,15 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: wc2-ai-deferred-hold-v2-seed-*
+          pattern: wc2-ai-economic-investment-v3-seed-*
           path: results
-      - name: Summarize four controlled stage-2 tests
+      - name: Summarize four controlled economic investment tests
         run: |
           python3 - <<'PY'
           import json, pathlib, statistics, os
           rows=[]
           for seed in (1,18,25,30):
-              folder=pathlib.Path('results')/f'wc2-ai-deferred-hold-v2-seed-{seed}'
+              folder=pathlib.Path('results')/f'wc2-ai-economic-investment-v3-seed-{seed}'
               final=folder/'result.json'
               log=folder/'rounds.jsonl'
               history=[]
@@ -767,7 +786,7 @@ jobs:
           completed=[r['round'] for r in rows if r['outcome']!='unfinished' and r['round'] is not None]
           summary={'sample_size':4,'counts':counts,'mean_completed_round':statistics.mean(completed) if completed else None,'median_completed_round':statistics.median(completed) if completed else None,'rows':rows}
           pathlib.Path('balance-summary.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2))
-          lines=['## Conquest 4 AI stage 2: four controlled tests', '', str(counts), '', '| Seed | Outcome | Round | Axis land | Allies land | Min Axis land | Stall rounds |','|---:|---|---:|---:|---:|---:|---:|']
+          lines=['## Conquest 4 AI stage 3 economic investment: four controlled tests', '', str(counts), '', '| Seed | Outcome | Round | Axis land | Allies land | Min Axis land | Stall rounds |','|---:|---|---:|---:|---:|---:|---:|']
           for r in rows:
               lines.append('| '+' | '.join(str(r.get(k,'')) for k in ['seed','outcome','round','axis_land','allies_land','min_axis_land','stall_rounds'])+' |')
           report='\n'.join(lines)+'\n'
@@ -777,7 +796,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: wc2-ai-deferred-hold-v2-summary
+          name: wc2-ai-economic-investment-v3-summary
           path: |
             balance-summary.json
             balance-summary.md
