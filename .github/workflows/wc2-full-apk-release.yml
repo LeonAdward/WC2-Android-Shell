@@ -2,7 +2,7 @@ name: Publish complete WC2 APK with Conquest 4 V5
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/wc2-full-apk-release.yml','tests/repack_full_apk.py','tests/full-apk-overlay/**']
+    paths: ['.github/workflows/wc2-full-apk-release.yml','tests/repack_full_apk.py','tests/full-apk-overlay/**','tests/reconstruct_uploaded_other_conquests.sh','tests/uploaded-conquest3-exact.gz.b64.json']
   workflow_dispatch:
     inputs:
       source_tag:
