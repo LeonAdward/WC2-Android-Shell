@@ -1,4 +1,4 @@
-name: WC2 conquest 4 balance V1 + AI V3 - 30 seeds
+name: WC2 conquest 4 balance V2 + AI V3 - 30 seeds
 on:
   workflow_dispatch:
     inputs:
@@ -7,7 +7,7 @@ on:
         required: true
         default: wc2-babylon-3
   push:
-    branches: ['test/conquest4-balance-v1']
+    branches: ['test/conquest4-balance-v2']
     paths: ['.github/workflows/wc2-conquest4-ai-v3-300.yml']
 permissions:
   contents: read
@@ -113,6 +113,35 @@ jobs:
           pathlib.Path('balance-xml.sha256').write_text(hashlib.sha256(data).hexdigest()+'\n')
           print('BALANCE V1 XML SHA256',hashlib.sha256(data).hexdigest())
           print('Changed taxfactor am=2.5 it=1.5 es=1.2; German garrisons 4701/4740/4855; city defender upgrades 3936/4378.')
+          # V2 follows the byte-identical V1 scenario; retain all map and AI rules.
+          assert hashlib.sha256(data).hexdigest()=='8bd935383e62385c8173c382be3c602b31a55673c0c1803f7ce32eb9bea4c8e1'
+          root=E.fromstring(data)
+          countries={c.get('id'):c for c in root[0]}
+          areas={a.get('id'):a for a in root[1]}
+          for cid,attr,old,new in [('es','taxfactor','1.200000','1.300000'),('de','money','750','850'),('de','industry','440','500')]:
+              assert countries[cid].get(attr)==old
+              pattern=r'(<country\b[^>]*\bid="'+cid+r'"[^>]*\b'+attr+r'=")'+re.escape(old)+r'(")'
+              source,n=re.subn(pattern,lambda m:m[1]+new+m[2],source)
+              assert n==1,(cid,attr,n)
+          for aid,kind,level in [('4596','infantry',2),('4654','infantry',2),('4701','artillery',1),('4503','tank',1)]:
+              a=areas[aid]
+              assert a.get('country')=='de' and a.get('construction') in ('none','industry') and len(a)<3
+              pattern=r'(<area\b[^>]*\bid="'+aid+r'"[^>]*>)([^<]*(?:<army\b[^>]*?/>)*)(</area>)'
+              source,n=re.subn(pattern,lambda m:m[1]+m[2]+f'<army type="{kind}" level="{level}" cards="0"/>'+m[3],source)
+              assert n==1,(aid,n)
+          data=source.encode('utf-8')
+          modified=E.fromstring(data)
+          assert [a.attrib for a in root[1]]==[a.attrib for a in modified[1]]
+          assert sum(len(a) for a in modified[1] if a.get('country')=='de')==35
+          assert sum(map(len,modified[1]))==sum(map(len,root[1]))+4
+          assert all(E.tostring(a)==E.tostring(c) for a,c in zip(root[1],modified[1]) if a.get('id') not in {'4596','4654','4701','4503'})
+          assert hashlib.sha256(data).hexdigest()=='1feecfdcc6dcf4a048c3635ee377f542f5321cd630e67df4aeeb087b25f01d6d'
+          x.write_bytes(data)
+          pathlib.Path('conquest_4_balance.xml').write_bytes(data)
+          pathlib.Path('balance-xml.sha256').write_text(hashlib.sha256(data).hexdigest()+'\n')
+          print('BALANCE V2 XML SHA256',hashlib.sha256(data).hexdigest())
+          print('V2: de 35 units, money 850, industry 500; es taxfactor 1.3; am/it/de taxfactor unchanged.')
+
 
           PY
       - uses: actions/upload-artifact@v4
@@ -151,7 +180,7 @@ jobs:
         with:
           name: baseline-verification
           path: baseline-verification
-      - name: Verify original conquest 4 and apply balance V1
+      - name: Verify original conquest 4 and apply balance V2
         run: |
           (cd assets && sha256sum -c ../baseline-verification/expected.sha256)
           python3 - <<'PY'
@@ -210,6 +239,35 @@ jobs:
           pathlib.Path('balance-xml.sha256').write_text(hashlib.sha256(data).hexdigest()+'\n')
           print('BALANCE V1 XML SHA256',hashlib.sha256(data).hexdigest())
           print('Changed taxfactor am=2.5 it=1.5 es=1.2; German garrisons 4701/4740/4855; city defender upgrades 3936/4378.')
+          # V2 follows the byte-identical V1 scenario; retain all map and AI rules.
+          assert hashlib.sha256(data).hexdigest()=='8bd935383e62385c8173c382be3c602b31a55673c0c1803f7ce32eb9bea4c8e1'
+          root=E.fromstring(data)
+          countries={c.get('id'):c for c in root[0]}
+          areas={a.get('id'):a for a in root[1]}
+          for cid,attr,old,new in [('es','taxfactor','1.200000','1.300000'),('de','money','750','850'),('de','industry','440','500')]:
+              assert countries[cid].get(attr)==old
+              pattern=r'(<country\b[^>]*\bid="'+cid+r'"[^>]*\b'+attr+r'=")'+re.escape(old)+r'(")'
+              source,n=re.subn(pattern,lambda m:m[1]+new+m[2],source)
+              assert n==1,(cid,attr,n)
+          for aid,kind,level in [('4596','infantry',2),('4654','infantry',2),('4701','artillery',1),('4503','tank',1)]:
+              a=areas[aid]
+              assert a.get('country')=='de' and a.get('construction') in ('none','industry') and len(a)<3
+              pattern=r'(<area\b[^>]*\bid="'+aid+r'"[^>]*>)([^<]*(?:<army\b[^>]*?/>)*)(</area>)'
+              source,n=re.subn(pattern,lambda m:m[1]+m[2]+f'<army type="{kind}" level="{level}" cards="0"/>'+m[3],source)
+              assert n==1,(aid,n)
+          data=source.encode('utf-8')
+          modified=E.fromstring(data)
+          assert [a.attrib for a in root[1]]==[a.attrib for a in modified[1]]
+          assert sum(len(a) for a in modified[1] if a.get('country')=='de')==35
+          assert sum(map(len,modified[1]))==sum(map(len,root[1]))+4
+          assert all(E.tostring(a)==E.tostring(c) for a,c in zip(root[1],modified[1]) if a.get('id') not in {'4596','4654','4701','4503'})
+          assert hashlib.sha256(data).hexdigest()=='1feecfdcc6dcf4a048c3635ee377f542f5321cd630e67df4aeeb087b25f01d6d'
+          x.write_bytes(data)
+          pathlib.Path('conquest_4_balance.xml').write_bytes(data)
+          pathlib.Path('balance-xml.sha256').write_text(hashlib.sha256(data).hexdigest()+'\n')
+          print('BALANCE V2 XML SHA256',hashlib.sha256(data).hexdigest())
+          print('V2: de 35 units, money 850, industry 500; es taxfactor 1.3; am/it/de taxfactor unchanged.')
+
 
           PY
       - name: Verify balance XML matches verification job
@@ -275,7 +333,7 @@ jobs:
             const original=g.aiResidualOccupationAction;
             g.aiResidualOccupationAction=function(...args){const a=original.apply(this,args);if(a)cleanupSet.add(a);return a;};
             for(const c of g.countries){const row=s.countries.find(x=>x.id===c.id);if(c.taxRate!==Number(row.taxfactor))throw Error('AI tax rate mismatch '+c.id);}
-            for(const id of [4701,4740,4855]){
+            for(const id of [4701,4740,4855,4596,4654,4503]){
               const a=g.areas.find((a,i)=>a&&(a.id??a.index??i)===id);
               if(!a||!a.enabled||a.sea||a.country?.id!=='de'||!a.armies.length)throw Error('Invalid German land garrison '+id);
             }
@@ -313,7 +371,7 @@ jobs:
             if(s.enabled!==319)throw Error('Unexpected enabled count '+s.enabled);
             if(s.countries.tr.alliance!=='n')throw Error('Turkey entry rule not retained');
             for(const [id,count] of Object.entries(expected))if(!s.countries[id]||s.countries[id].land+s.countries[id].sea!==count)throw Error('Unexpected initial territory '+id+' '+JSON.stringify(s.countries[id]));
-            const init={de:[31,750,440,'a'],gb:[49,800,470,'b'],fr:[22,350,180,'b'],it:[43,600,320,'a'],es:[18,260,130,'a'],tr:[11,220,100,'n'],pt:[5,90,45,'n'],am:[31,1050,620,'b'],bg:[4,120,60,'a']};
+            const init={de:[35,850,500,'a'],gb:[49,800,470,'b'],fr:[22,350,180,'b'],it:[43,600,320,'a'],es:[18,260,130,'a'],tr:[11,220,100,'n'],pt:[5,90,45,'n'],am:[31,1050,620,'b'],bg:[4,120,60,'a']};
             for(const [id,expected] of Object.entries(init)){
               const c=s.countries[id];
               if(JSON.stringify([c.units,c.money,c.industry,c.alliance])!==JSON.stringify(expected))throw Error('Unexpected patched initial state '+id+' '+JSON.stringify(c));
@@ -341,7 +399,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: wc2-conquest4-balance-v1-seed-${{ matrix.seed }}
+          name: wc2-conquest4-balance-v2-seed-${{ matrix.seed }}
           path: |
             rounds.jsonl
             result.json
@@ -355,7 +413,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: wc2-conquest4-balance-v1-seed-*
+          pattern: wc2-conquest4-balance-v2-seed-*
           path: results
       - name: Summarize all 30 outcomes without classifying timeouts as losses
         run: |
@@ -363,7 +421,7 @@ jobs:
           import json, pathlib, statistics, os
           rows=[]
           for seed in range(1,31):
-              folder=pathlib.Path('results')/f'wc2-conquest4-balance-v1-seed-{seed}'
+              folder=pathlib.Path('results')/f'wc2-conquest4-balance-v2-seed-{seed}'
               final=folder/'result.json'
               log=folder/'rounds.jsonl'
               history=[]
@@ -411,7 +469,7 @@ jobs:
           completed=[r['round'] for r in rows if r['outcome']!='unfinished' and r['round'] is not None]
           summary={'sample_size':30,'counts':counts,'mean_completed_round':statistics.mean(completed) if completed else None,'median_completed_round':statistics.median(completed) if completed else None,'rows':rows}
           pathlib.Path('balance-summary.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2))
-          lines=['## Conquest 4 balance V1 + AI V3: 30-seed balance', '', str(counts), '', '| Seed | Outcome | Round | Axis land | Allies land | Min Axis land | Stall rounds |','|---:|---|---:|---:|---:|---:|---:|']
+          lines=['## Conquest 4 balance V2 + AI V3: 30-seed balance', '', str(counts), '', '| Seed | Outcome | Round | Axis land | Allies land | Min Axis land | Stall rounds |','|---:|---|---:|---:|---:|---:|---:|']
           for r in rows:
               lines.append('| '+' | '.join(str(r.get(k,'')) for k in ['seed','outcome','round','axis_land','allies_land','min_axis_land','stall_rounds'])+' |')
           report='\n'.join(lines)+'\n'
@@ -421,7 +479,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: wc2-conquest4-balance-v1-30-seed-summary
+          name: wc2-conquest4-balance-v2-30-seed-summary
           path: |
             balance-summary.json
             balance-summary.md
