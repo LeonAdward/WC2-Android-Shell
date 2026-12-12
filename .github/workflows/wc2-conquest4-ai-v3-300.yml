@@ -1,4 +1,4 @@
-name: WC2 V4 AI decision audit - reproduce seeds 18 and 25
+name: WC2 AI recruitment saturation gate V1 - V4 controlled tests
 on:
   workflow_dispatch:
     inputs:
@@ -7,7 +7,7 @@ on:
         required: true
         default: wc2-babylon-3
   push:
-    branches: ['test/conquest4-ai-decision-audit-v1']
+    branches: ['test/conquest4-ai-recruitment-gate-v1']
     paths: ['.github/workflows/wc2-conquest4-ai-v3-300.yml']
 permissions:
   contents: read
@@ -226,7 +226,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        seed: [18, 25]
+        seed: [1, 18, 25, 30]
     steps:
       - uses: actions/checkout@v4
       - name: Download and verify game
@@ -418,6 +418,77 @@ jobs:
           patch --batch --fuzz=0 -p0 < /tmp/wc2-ai-v3.diff
           echo '6eb3cf076fd50a1a64cc76c751bc9cf83d47063fad0a462ce806be10f8404532  assets/Code/gamecore.js' | sha256sum -c -
           node --check assets/Code/gamecore.js
+      - name: Apply isolated rear recruitment saturation gate
+        run: |
+          cp assets/Code/gamecore.js /tmp/gamecore-ai-v3.js
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('assets/Code/gamecore.js')
+          s=p.read_text()
+          def replace(a,b):
+              global s
+              assert s.count(a)==1,(a,s.count(a))
+              s=s.replace(a,b)
+          gate="""aiRearDraftAllowed(c,a){
+            // Experimental: restrict ONLY distant ground recruitment during a
+            // measured land-front stalemate, never change legal recruitment rules.
+            const state=this._aiStallHistory?.get(c.id);
+            if(!state?.stalled||state.round!==this.round||!a?.enabled||a.country!==c||a.sea)return true;
+            this._aiRearDraftGate ||= new Map();
+            let v=this._aiRearDraftGate.get(c.id);
+            if(v?.round!==this.round){
+             const owned=Array.from(this.aiCountryAreas(c)).filter(b=>!b.sea);
+             const byId=new Map(owned.map(b=>[b.id,b]));
+             const reverse=new Map(),dist=new Map(),q=[];
+             const hostile=b=>b?.enabled&&!b.sea&&b.country&&b.country.alliance!==c.alliance&&!this.isAiNeutralTarget(c,b);
+             let frontGround=0,frontSlots=0;
+             for(const b of owned){
+              for(const id of b.neighbors)if(byId.has(id)){
+               if(!reverse.has(id))reverse.set(id,[]);reverse.get(id).push(b.id);
+              }
+              if(b.neighbors.some(id=>hostile(this.areas[id]))){
+               dist.set(b.id,0);q.push(b.id);
+               frontGround+=b.armies.filter(u=>this.aiGroundGarrison(u)).length;
+               frontSlots+=Math.max(0,4-this.stackSlotsUsed(b));
+              }
+             }
+             const frontTiles=q.length;
+             for(let i=0;i<q.length;i++)for(const id of reverse.get(q[i])||[]){
+              if(dist.has(id))continue;dist.set(id,dist.get(q[i])+1);q.push(id);
+             }
+             let rearGround=0;
+             for(const b of owned)if(dist.has(b.id)&&dist.get(b.id)>2)
+              rearGround+=b.armies.filter(u=>this.aiGroundGarrison(u)).length;
+             const saturated=frontTiles>0&&rearGround>frontGround&&
+              (rearGround>=Math.max(12,frontTiles*3)||
+               (frontSlots<=frontTiles&&rearGround>=Math.max(8,frontTiles*2)));
+             v={round:this.round,dist,frontTiles,frontGround,frontSlots,rearGround,saturated,denied:0};
+             this._aiRearDraftGate.set(c.id,v);
+            }
+            if(!v.saturated||!v.dist.has(a.id)||v.dist.get(a.id)<=2)return true;
+            // Newly exposed sites or actual local defense gaps remain exempt.
+            if(a.neighbors.some(id=>{const b=this.areas[id];return b?.enabled&&!b.sea&&b.country&&b.country.alliance!==c.alliance&&!this.isAiNeutralTarget(c,b);}))return true;
+            const site=this.aiLocalDefense(c,a);
+            if(site?.minimum>site.strength)return true;
+            v.denied++;return false;
+           }
+           """
+          replace('aiDraftAction(c,navy,areaIds=null){',gate+'aiDraftAction(c,navy,areaIds=null){')
+          replace('if(navy?!this.canRecruitShip(a):a.sea)continue;','if(navy?!this.canRecruitShip(a):a.sea)continue;\n   if(!navy&&!this.aiRearDraftAllowed(c,a))continue;')
+          replace('if(id<0||id>5||a.sea||this.stackSlotsUsed(a)>=4)return false;','if(id<0||id>5||a.sea||this.stackSlotsUsed(a)>=4)return false;\n  if(!this.aiRearDraftAllowed(c,a))return false;')
+          replace('if(deferDraft&&(action.card<=12||action.card===29))continue;','if(deferDraft&&(action.card<=12||action.card===29))continue;\n   if(action.card>=0&&action.card<=5&&!this.aiRearDraftAllowed(c,this.areas[action.target]))continue;')
+          p.write_text(s)
+          PY
+          node --check assets/Code/gamecore.js
+          mkdir -p ai-recruitment-gate-patch/assets/Code
+          cp assets/Code/gamecore.js ai-recruitment-gate-patch/assets/Code/
+          diff -u --label assets/Code/gamecore.js /tmp/gamecore-ai-v3.js --label assets/Code/gamecore.js assets/Code/gamecore.js > ai-recruitment-gate-patch/gamecore.diff || test "$?" = 1
+          sha256sum assets/Code/gamecore.js > ai-recruitment-gate-patch/sha256.txt
+      - uses: actions/upload-artifact@v4
+        if: matrix.seed == 18
+        with:
+          name: wc2-ai-recruitment-gate-v1-patch
+          path: ai-recruitment-gate-patch/
       - name: Play real game engine in Chromium until native outcome or round 300
         env:
           SEED: ${{ matrix.seed }}
@@ -478,6 +549,7 @@ jobs:
                   if(a.sea)d.seaUnits++;else if(!dist.has(a.id))d.noOwnLandRouteUnits++;else if(dist.get(a.id)===0)d.frontUnits++;else if(dist.get(a.id)<=2)d.nearUnits++;else d.rearUnits++;
                 }
               }
+              const gate=g._aiRearDraftGate?.get(c.id);if(gate){const {dist,...summary}=gate;d.rearDraftGate=summary;}
               out[c.id]=d;
             }
             return out;
@@ -605,7 +677,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: wc2-conquest4-ai-audit-seed-${{ matrix.seed }}
+          name: wc2-ai-recruitment-gate-v1-seed-${{ matrix.seed }}
           path: |
             rounds.jsonl
             result.json
@@ -622,15 +694,15 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: wc2-conquest4-ai-audit-seed-*
+          pattern: wc2-ai-recruitment-gate-v1-seed-*
           path: results
-      - name: Summarize the two reproduced audit seeds
+      - name: Summarize four controlled recruitment-gate tests
         run: |
           python3 - <<'PY'
           import json, pathlib, statistics, os
           rows=[]
-          for seed in (18,25):
-              folder=pathlib.Path('results')/f'wc2-conquest4-ai-audit-seed-{seed}'
+          for seed in (1,18,25,30):
+              folder=pathlib.Path('results')/f'wc2-ai-recruitment-gate-v1-seed-{seed}'
               final=folder/'result.json'
               log=folder/'rounds.jsonl'
               history=[]
@@ -676,9 +748,9 @@ jobs:
               rows.append(row)
           counts={k:sum(r['outcome']==k for r in rows) for k in ['axis_win','allies_win','coalition_draw','axis_economic_win','allies_economic_win','economic_draw','unfinished']}
           completed=[r['round'] for r in rows if r['outcome']!='unfinished' and r['round'] is not None]
-          summary={'sample_size':2,'counts':counts,'mean_completed_round':statistics.mean(completed) if completed else None,'median_completed_round':statistics.median(completed) if completed else None,'rows':rows}
+          summary={'sample_size':4,'counts':counts,'mean_completed_round':statistics.mean(completed) if completed else None,'median_completed_round':statistics.median(completed) if completed else None,'rows':rows}
           pathlib.Path('balance-summary.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2))
-          lines=['## Conquest 4 AI audit: two deterministic replays', '', str(counts), '', '| Seed | Outcome | Round | Axis land | Allies land | Min Axis land | Stall rounds |','|---:|---|---:|---:|---:|---:|---:|']
+          lines=['## Conquest 4 AI recruitment saturation gate: four controlled tests', '', str(counts), '', '| Seed | Outcome | Round | Axis land | Allies land | Min Axis land | Stall rounds |','|---:|---|---:|---:|---:|---:|---:|']
           for r in rows:
               lines.append('| '+' | '.join(str(r.get(k,'')) for k in ['seed','outcome','round','axis_land','allies_land','min_axis_land','stall_rounds'])+' |')
           report='\n'.join(lines)+'\n'
@@ -688,7 +760,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: wc2-conquest4-ai-audit-summary
+          name: wc2-ai-recruitment-gate-v1-summary
           path: |
             balance-summary.json
             balance-summary.md
