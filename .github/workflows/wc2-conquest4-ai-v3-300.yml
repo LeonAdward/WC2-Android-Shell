@@ -1,4 +1,4 @@
-name: WC2 conquest 4 balance V4 + anti-stalemate AI V3 - 30 seeds
+name: WC2 conquest 4 balance V5 + anti-stalemate AI V3 - 30 seeds
 on:
   workflow_dispatch:
     inputs:
@@ -7,7 +7,7 @@ on:
         required: true
         default: wc2-babylon-3
   push:
-    branches: ['test/conquest4-balance-v4']
+    branches: ['test/conquest4-balance-v5']
     paths: ['.github/workflows/wc2-conquest4-ai-v3-300.yml']
 permissions:
   contents: read
@@ -200,6 +200,25 @@ jobs:
           pathlib.Path('balance-xml.sha256').write_text(hashlib.sha256(data).hexdigest()+'\n')
           print('BALANCE V4 XML SHA256',hashlib.sha256(data).hexdigest())
           print('V4 Spain: tax=1.8, money=500, industry=300, 24 units; all other countries unchanged.')
+          # V5: change only three Spanish economic parameters.
+          assert hashlib.sha256(data).hexdigest()=='7130bd307ef9b0becc51a84f1b17b22e8bf980fd9bf5f67f23e2a17665e03221'
+          root=E.fromstring(data)
+          old=E.fromstring(data)
+          c=next(c for c in root[0] if c.get('id')=='es')
+          for attr,before,after in [('taxfactor','1.800000','2.000000'),('money','500','600'),('industry','300','350')]:
+              assert c.get(attr)==before
+              c.set(attr,after)
+          assert E.tostring(root[1])==E.tostring(old[1])
+          assert all(E.tostring(a)==E.tostring(b) for a,b in zip(root[0],old[0]) if a.get('id')!='es')
+          assert sum(len(a) for a in root[1] if a.get('country')=='es')==24
+          data=E.tostring(root,encoding='utf-8').replace(b' />',b'/>')
+          assert hashlib.sha256(data).hexdigest()=='ba94ca2178e38a597d6fc53d1f12c2663c7f925a917b256e06662a979e051ea1'
+          x.write_bytes(data)
+          pathlib.Path('conquest_4_balance.xml').write_bytes(data)
+          pathlib.Path('balance-xml.sha256').write_text(hashlib.sha256(data).hexdigest()+'\n')
+          print('BALANCE V5 XML SHA256',hashlib.sha256(data).hexdigest())
+          print('V5 Spain: tax=2.0, money=600, industry=350, 24 units; all deployments and other countries unchanged.')
+
 
 
 
@@ -241,7 +260,7 @@ jobs:
         with:
           name: baseline-verification
           path: baseline-verification
-      - name: Verify original conquest 4 and apply balance V4
+      - name: Verify original conquest 4 and apply balance V5
         run: |
           (cd assets && sha256sum -c ../baseline-verification/expected.sha256)
           python3 - <<'PY'
@@ -387,6 +406,25 @@ jobs:
           pathlib.Path('balance-xml.sha256').write_text(hashlib.sha256(data).hexdigest()+'\n')
           print('BALANCE V4 XML SHA256',hashlib.sha256(data).hexdigest())
           print('V4 Spain: tax=1.8, money=500, industry=300, 24 units; all other countries unchanged.')
+          # V5: change only three Spanish economic parameters.
+          assert hashlib.sha256(data).hexdigest()=='7130bd307ef9b0becc51a84f1b17b22e8bf980fd9bf5f67f23e2a17665e03221'
+          root=E.fromstring(data)
+          old=E.fromstring(data)
+          c=next(c for c in root[0] if c.get('id')=='es')
+          for attr,before,after in [('taxfactor','1.800000','2.000000'),('money','500','600'),('industry','300','350')]:
+              assert c.get(attr)==before
+              c.set(attr,after)
+          assert E.tostring(root[1])==E.tostring(old[1])
+          assert all(E.tostring(a)==E.tostring(b) for a,b in zip(root[0],old[0]) if a.get('id')!='es')
+          assert sum(len(a) for a in root[1] if a.get('country')=='es')==24
+          data=E.tostring(root,encoding='utf-8').replace(b' />',b'/>')
+          assert hashlib.sha256(data).hexdigest()=='ba94ca2178e38a597d6fc53d1f12c2663c7f925a917b256e06662a979e051ea1'
+          x.write_bytes(data)
+          pathlib.Path('conquest_4_balance.xml').write_bytes(data)
+          pathlib.Path('balance-xml.sha256').write_text(hashlib.sha256(data).hexdigest()+'\n')
+          print('BALANCE V5 XML SHA256',hashlib.sha256(data).hexdigest())
+          print('V5 Spain: tax=2.0, money=600, industry=350, 24 units; all deployments and other countries unchanged.')
+
 
 
 
@@ -463,7 +501,7 @@ jobs:
               const a=g.areas.find((a,i)=>a&&(a.id??a.index??i)===id);
               if(!a||!a.enabled||a.sea||a.country?.id!=='es'||!a.armies.length)throw Error('Invalid Spanish land garrison '+id);
             }
-            for(const [id,rate] of Object.entries({de:3,es:1.8,am:2.5,it:1.5,gb:1.8})){
+            for(const [id,rate] of Object.entries({de:3,es:2,am:2.5,it:1.5,gb:1.8})){
               if(g.countries.find(c=>c.id===id)?.taxRate!==rate)throw Error('Incorrect V3 tax rate '+id);
             }
             for(const id of [3857,3900,4054,4116,3982,3890,4174,4608]){
@@ -506,7 +544,7 @@ jobs:
             if(s.enabled!==319)throw Error('Unexpected enabled count '+s.enabled);
             if(s.countries.tr.alliance!=='n')throw Error('Turkey entry rule not retained');
             for(const [id,count] of Object.entries(expected))if(!s.countries[id]||s.countries[id].land+s.countries[id].sea!==count)throw Error('Unexpected initial territory '+id+' '+JSON.stringify(s.countries[id]));
-            const init={de:[35,1000,650,'a'],gb:[49,800,470,'b'],fr:[22,350,180,'b'],it:[43,600,320,'a'],es:[24,500,300,'a'],tr:[11,220,100,'n'],pt:[5,90,45,'n'],am:[31,1050,620,'b'],bg:[4,120,60,'a']};
+            const init={de:[35,1000,650,'a'],gb:[49,800,470,'b'],fr:[22,350,180,'b'],it:[43,600,320,'a'],es:[24,600,350,'a'],tr:[11,220,100,'n'],pt:[5,90,45,'n'],am:[31,1050,620,'b'],bg:[4,120,60,'a']};
             for(const [id,expected] of Object.entries(init)){
               const c=s.countries[id];
               if(JSON.stringify([c.units,c.money,c.industry,c.alliance])!==JSON.stringify(expected))throw Error('Unexpected patched initial state '+id+' '+JSON.stringify(c));
@@ -534,7 +572,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: wc2-conquest4-balance-v4-seed-${{ matrix.seed }}
+          name: wc2-conquest4-balance-v5-seed-${{ matrix.seed }}
           path: |
             rounds.jsonl
             result.json
@@ -548,7 +586,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: wc2-conquest4-balance-v4-seed-*
+          pattern: wc2-conquest4-balance-v5-seed-*
           path: results
       - name: Summarize all 30 outcomes without classifying timeouts as losses
         run: |
@@ -556,7 +594,7 @@ jobs:
           import json, pathlib, statistics, os
           rows=[]
           for seed in range(1,31):
-              folder=pathlib.Path('results')/f'wc2-conquest4-balance-v4-seed-{seed}'
+              folder=pathlib.Path('results')/f'wc2-conquest4-balance-v5-seed-{seed}'
               final=folder/'result.json'
               log=folder/'rounds.jsonl'
               history=[]
@@ -604,7 +642,7 @@ jobs:
           completed=[r['round'] for r in rows if r['outcome']!='unfinished' and r['round'] is not None]
           summary={'sample_size':30,'counts':counts,'mean_completed_round':statistics.mean(completed) if completed else None,'median_completed_round':statistics.median(completed) if completed else None,'rows':rows}
           pathlib.Path('balance-summary.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2))
-          lines=['## Conquest 4 balance V4 + anti-stalemate AI V3: 30-seed balance', '', str(counts), '', '| Seed | Outcome | Round | Axis land | Allies land | Min Axis land | Stall rounds |','|---:|---|---:|---:|---:|---:|---:|']
+          lines=['## Conquest 4 balance V5 + anti-stalemate AI V3: 30-seed balance', '', str(counts), '', '| Seed | Outcome | Round | Axis land | Allies land | Min Axis land | Stall rounds |','|---:|---|---:|---:|---:|---:|---:|']
           for r in rows:
               lines.append('| '+' | '.join(str(r.get(k,'')) for k in ['seed','outcome','round','axis_land','allies_land','min_axis_land','stall_rounds'])+' |')
           report='\n'.join(lines)+'\n'
@@ -614,7 +652,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: wc2-conquest4-balance-v4-30-seed-summary
+          name: wc2-conquest4-balance-v5-30-seed-summary
           path: |
             balance-summary.json
             balance-summary.md
