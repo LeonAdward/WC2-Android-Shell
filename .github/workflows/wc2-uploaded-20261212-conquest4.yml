@@ -1,9 +1,9 @@
-name: WC2 uploaded APK 2026-12-12 Conquest 4 - 30 AI seeds
+name: WC2 uploaded APK gameplay + Conquest 4 V5 - 30 AI seeds
 on:
   workflow_dispatch:
   push:
     branches: ['main']
-    paths: ['.github/workflows/wc2-uploaded-20261212-conquest4.yml','tests/reconstruct_uploaded_20261212_conquest4.sh','tests/uploaded-20261212-conquest4*']
+    paths: ['.github/workflows/wc2-uploaded-20261212-conquest4.yml','tests/reconstruct_uploaded_20261212_conquest4.sh','tests/uploaded-20261212-conquest4*','tests/apply_conquest4_balance_v5.py','tests/conquest4-upload.gz.b64.json']
 permissions:
   contents: read
 jobs:
@@ -21,9 +21,13 @@ jobs:
           unzip -q game.apk 'assets/*'
           bash tests/reconstruct_uploaded_20261212_conquest4.sh | tee exact-baseline.log
           sha256sum -c tests/uploaded-20261212-conquest4.sha256
+          python3 tests/apply_conquest4_balance_v5.py
+          echo 'ba94ca2178e38a597d6fc53d1f12c2663c7f925a917b256e06662a979e051ea1  assets/wc2/expanded/conquest_4.xml' | sha256sum -c -
+          echo '1eb9a63b94ba3da87efd98dd0c6843f50db4e05673fdd6a9722a236cdae42522  assets/wc2/expanded/conquest_4.bin' | sha256sum -c -
+          grep -v 'assets/wc2/expanded/conquest_4\.' tests/uploaded-20261212-conquest4.sha256 | sha256sum -c -
       - uses: actions/upload-artifact@v4
         with:
-          name: uploaded-20261212-conquest4-verification
+          name: uploaded-apk-conquest4-v5-verification
           path: |
             exact-baseline.log
             tests/uploaded-20261212-conquest4.sha256
@@ -48,6 +52,10 @@ jobs:
           unzip -q game.apk 'assets/*'
           bash tests/reconstruct_uploaded_20261212_conquest4.sh | tee exact-baseline.log
           sha256sum -c tests/uploaded-20261212-conquest4.sha256
+          python3 tests/apply_conquest4_balance_v5.py
+          echo 'ba94ca2178e38a597d6fc53d1f12c2663c7f925a917b256e06662a979e051ea1  assets/wc2/expanded/conquest_4.xml' | sha256sum -c -
+          echo '1eb9a63b94ba3da87efd98dd0c6843f50db4e05673fdd6a9722a236cdae42522  assets/wc2/expanded/conquest_4.bin' | sha256sum -c -
+          grep -v 'assets/wc2/expanded/conquest_4\.' tests/uploaded-20261212-conquest4.sha256 | sha256sum -c -
       - name: Play real game engine in Chromium until native outcome or round 300
         env:
           SEED: ${{ matrix.seed }}
@@ -186,12 +194,12 @@ jobs:
             fs.writeFileSync('ai-methods.json',JSON.stringify(await page.evaluate(()=>auditMethods()),null,2));
             fs.writeFileSync('ai-topology.json',JSON.stringify(await page.evaluate(()=>auditAreas()),null,2));
             fs.appendFileSync('ai-trace.jsonl',JSON.stringify({snapshotRound:s.round,initial:true,deployment:await page.evaluate(()=>deployment())})+'\n');
-            const expected={de:17,gb:46,fr:81,it:50,es:37,tr:13,pt:6,am:10,bg:4};
+            const expected={de:17,gb:48,fr:81,it:51,es:37,tr:13,pt:6,am:11,bg:4};
             console.log('Initial state',JSON.stringify(s));
-            if(s.enabled!==327)throw Error('Unexpected enabled count '+s.enabled);
+            if(s.enabled!==319)throw Error('Unexpected enabled count '+s.enabled);
             if(s.countries.tr.alliance!=='n')throw Error('Turkey entry rule not retained');
             for(const [id,count] of Object.entries(expected))if(!s.countries[id]||s.countries[id].land+s.countries[id].sea!==count)throw Error('Unexpected initial territory '+id+' '+JSON.stringify(s.countries[id]));
-            const init={de:[28,750,440,'a'],gb:[49,800,470,'b'],fr:[22,350,180,'b'],it:[43,600,320,'a'],es:[18,260,130,'a'],tr:[11,220,100,'n'],pt:[5,90,45,'n'],am:[31,1050,620,'b'],bg:[4,120,60,'a']};
+            const init={de:[35,1000,650,'a'],gb:[49,800,470,'b'],fr:[22,350,180,'b'],it:[43,600,320,'a'],es:[24,600,350,'a'],tr:[11,220,100,'n'],pt:[5,90,45,'n'],am:[31,1050,620,'b'],bg:[4,120,60,'a']};
             for(const [id,expected] of Object.entries(init)){
               const c=s.countries[id];
               if(JSON.stringify([c.units,c.money,c.industry,c.alliance])!==JSON.stringify(expected))throw Error('Unexpected patched initial state '+id+' '+JSON.stringify(c));
@@ -223,7 +231,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: wc2-uploaded-20261212-conquest4-seed-${{ matrix.seed }}
+          name: wc2-uploaded-apk-conquest4-v5-seed-${{ matrix.seed }}
           path: |
             rounds.jsonl
             result.json
@@ -240,7 +248,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: wc2-uploaded-20261212-conquest4-seed-*
+          pattern: wc2-uploaded-apk-conquest4-v5-seed-*
           path: results
       - name: Summarize 30 exact-APK Conquest 4 tests
         run: |
@@ -248,7 +256,7 @@ jobs:
           import json, pathlib, statistics, os
           rows=[]
           for seed in range(1,31):
-              folder=pathlib.Path('results')/f'wc2-uploaded-20261212-conquest4-seed-{seed}'
+              folder=pathlib.Path('results')/f'wc2-uploaded-apk-conquest4-v5-seed-{seed}'
               final=folder/'result.json'
               log=folder/'rounds.jsonl'
               history=[]
@@ -296,7 +304,7 @@ jobs:
           completed=[r['round'] for r in rows if r['outcome']!='unfinished' and r['round'] is not None]
           summary={'sample_size':30,'counts':counts,'mean_completed_round':statistics.mean(completed) if completed else None,'median_completed_round':statistics.median(completed) if completed else None,'rows':rows}
           pathlib.Path('balance-summary.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2))
-          lines=['## Uploaded APK Conquest 4: 30 deterministic AI tests', '', str(counts), '', '| Seed | Outcome | Round | Axis land | Allies land | Min Axis land | Stall rounds |','|---:|---|---:|---:|---:|---:|---:|']
+          lines=['## Uploaded APK gameplay with Conquest 4 V5: 30 deterministic AI tests', '', str(counts), '', '| Seed | Outcome | Round | Axis land | Allies land | Min Axis land | Stall rounds |','|---:|---|---:|---:|---:|---:|---:|']
           for r in rows:
               lines.append('| '+' | '.join(str(r.get(k,'')) for k in ['seed','outcome','round','axis_land','allies_land','min_axis_land','stall_rounds'])+' |')
           report='\n'.join(lines)+'\n'
@@ -306,7 +314,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: wc2-uploaded-20261212-conquest4-summary
+          name: wc2-uploaded-apk-conquest4-v5-summary
           path: |
             balance-summary.json
             balance-summary.md

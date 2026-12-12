@@ -9,3 +9,6 @@ JDK 17 / Gradle 8.9 / AGP 8.7.3 / Android SDK 35 / Android 11+。
 
 ## 2026-12-12 上传 APK：征服4测试基准
 用户上传 APK SHA256：51e781e159a613db7375d96535ebb95d46609327471b31ab2de4d303d7687170。仓库 Release 仍是旧 APK；新的主分支工作流从固定 Release 重建并逐文件验证实际征服4所需核心逻辑、地图和剧本（16项 SHA256）。不使用旧 V4/V5 平衡覆盖，不代表整个 APK、其他剧本或 Android 壳已经逐字节同步。完整 APK 构建请使用用户上传的原始文件。运行 `WC2 uploaded APK 2026-12-12 Conquest 4 - 30 AI seeds`，仅测试层将英国观察者作为AI并按阵营终局或第300回合实际收入判定。
+
+### 后续指定：征服4平衡V5
+最新测试以已验证的上传APK核心逻辑为基础，仅将征服4 XML/BIN替换为平衡V5（XML SHA256 `ba94ca2178e38a597d6fc53d1f12c2663c7f925a917b256e06662a979e051ea1`，BIN SHA256 `1eb9a63b94ba3da87efd98dd0c6843f50db4e05673fdd6a9722a236cdae42522`）。完整APK Release尚未替换，测试资源重建不等于完整APK同步。
