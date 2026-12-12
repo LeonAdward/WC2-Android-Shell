@@ -1,4 +1,4 @@
-name: WC2 conquest 4 balance V4 + anti-stalemate AI V3 - 30 seeds
+name: WC2 V4 AI decision audit - reproduce seeds 18 and 25
 on:
   workflow_dispatch:
     inputs:
@@ -7,7 +7,7 @@ on:
         required: true
         default: wc2-babylon-3
   push:
-    branches: ['test/conquest4-balance-v4']
+    branches: ['test/conquest4-ai-decision-audit-v1']
     paths: ['.github/workflows/wc2-conquest4-ai-v3-300.yml']
 permissions:
   contents: read
@@ -226,7 +226,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        seed: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+        seed: [18, 25]
     steps:
       - uses: actions/checkout@v4
       - name: Download and verify game
@@ -426,6 +426,70 @@ jobs:
           cat > assets/balance-test.html <<'HTML'
           <!doctype html><script src="Code/xml_loader.js"></script><script src="Code/original_map_loader.js"></script><script src="Code/ai_strategy_planner.js"></script><script src="Code/gamecore.js"></script><script>
           let g,actions={},cleanupActions=[],cleanupSet=new WeakSet();
+          let trace={},lastMoves=new Map();
+          function areaMeta(a){return a?{id:a.id,owner:a.country?.id??null,alliance:a.country?.alliance??null,sea:!!a.sea,units:a.armies.length,hp:a.armies.reduce((s,u)=>s+u.hp,0)}:null;}
+          function traceBefore(a){
+            const from=g.areas[a.from],to=g.areas[a.to??a.target];
+            const u=from?.armies.find(u=>u.uid===a.uid)??from?.armies[a.armyIndex];
+            return {from:areaMeta(from),to:areaMeta(to),uid:a.uid??u?.uid??null,type:u?.type??null};
+          }
+          function traceAfter(a,b,ok){
+            const cid=a.country??g.currentCountry?.id??'unknown';
+            const t=trace[cid]??=( {kinds:{},cards:{},landCaptures:0,seaOwnerChanges:0,reverseMoves:0,ownMoves:0,alliedMoves:0,attackTargetHpNetLoss:0,attackSourceHpNetLoss:0,samples:[]} );
+            const add=(m,k)=>{const x=m[k]??={ok:0,failed:0};x[ok?'ok':'failed']++};
+            add(t.kinds,String(a.kind));
+            if(a.kind==='card')add(t.cards,String(a.card));
+            if(!ok){if(t.samples.length<25)t.samples.push({reason:'failed',kind:a.kind,from:a.from,to:a.to,target:a.target,card:a.card,uid:b.uid});return;}
+            const after=areaMeta(g.areas[a.to??a.target]);
+            if(after&&b.to&&after.owner!==b.to.owner&&after.owner===cid){
+              if(after.sea)t.seaOwnerChanges++;else if(after.alliance!==b.to.alliance)t.landCaptures++;
+            }
+            if(a.kind==='attack'&&b.to&&after){
+              t.attackTargetHpNetLoss+=b.to.hp-after.hp;
+              const f=areaMeta(g.areas[a.from]);if(f&&b.from)t.attackSourceHpNetLoss+=b.from.hp-f.hp;
+            }
+            if(a.kind==='move'){
+              if(b.to?.owner===cid)t.ownMoves++;
+              else if(b.from?.alliance&&b.from.alliance===b.to?.alliance)t.alliedMoves++;
+              if(b.uid!=null&&Number.isInteger(a.from)&&Number.isInteger(a.to)){
+                const prev=lastMoves.get(b.uid);
+                if(prev&&prev.from===a.to&&prev.to===a.from&&g.round-prev.round<=2){
+                  t.reverseMoves++;if(t.samples.length<25)t.samples.push({reason:'reverse',uid:b.uid,type:b.type,from:a.from,to:a.to,previousRound:prev.round,round:g.round});
+                }
+                lastMoves.set(b.uid,{from:a.from,to:a.to,round:g.round});
+              }
+            }
+          }
+          function deployment(){
+            const out={},areas=g.areas.filter(a=>a?.enabled),byId=new Map(areas.map(a=>[a.id,a]));
+            const reverse=new Map();for(const a of areas)for(const id of a.neighbors||[]){if(!byId.has(id))continue;if(!reverse.has(id))reverse.set(id,[]);reverse.get(id).push(a.id);}
+            for(const c of g.countries){
+              const own=areas.filter(a=>a.country===c),land=own.filter(a=>!a.sea);
+              const front=land.filter(a=>(a.neighbors||[]).some(id=>{const b=byId.get(id);return b?.country&&b.country.alliance!==c.alliance&&['a','b','c'].includes(b.country.alliance)&&!b.sea;}));
+              const dist=new Map(front.map(a=>[a.id,0])),q=front.map(a=>a.id);
+              for(let i=0;i<q.length;i++)for(const id of reverse.get(q[i])||[]){const b=byId.get(id);if(b?.country!==c||b.sea||dist.has(id))continue;dist.set(id,dist.get(q[i])+1);q.push(id);}
+              const d={frontTiles:front.length,frontUnits:0,nearUnits:0,rearUnits:0,noOwnLandRouteUnits:0,seaUnits:0,occupiedLandTiles:0,landTilesWith4OrMoreUnits:0,types:{},maxStack:0};
+              for(const a of own){
+                d.maxStack=Math.max(d.maxStack,a.armies.length);
+                if(!a.sea&&a.armies.length)d.occupiedLandTiles++;
+                if(!a.sea&&a.armies.length>=4)d.landTilesWith4OrMoreUnits++;
+                for(const u of a.armies){
+                  d.types[u.type]=(d.types[u.type]||0)+1;
+                  if(a.sea)d.seaUnits++;else if(!dist.has(a.id))d.noOwnLandRouteUnits++;else if(dist.get(a.id)===0)d.frontUnits++;else if(dist.get(a.id)<=2)d.nearUnits++;else d.rearUnits++;
+                }
+              }
+              out[c.id]=d;
+            }
+            return out;
+          }
+          window.auditMethods=()=>{
+            const out={};for(let p=g;p&&p!==Object.prototype;p=Object.getPrototypeOf(p))for(const n of Object.getOwnPropertyNames(p)){
+              if(!/^(ai|reachable|executeAiAction|animatedTurnActions|stackSlotsUsed|canUseCard|isOccupationBlocked|collectNativeDefeatedCountries|isAwaitingEntry)/.test(n)||n in out)continue;
+              const d=Object.getOwnPropertyDescriptor(p,n);if(typeof d?.value==='function')out[n]=Function.prototype.toString.call(d.value);
+            }
+            return out;
+          };
+          window.auditAreas=()=>g.areas.filter(a=>a?.enabled).map(a=>({id:a.id,sea:!!a.sea,owner:a.country?.id??null,neighbors:[...(a.neighbors||[])],construction:a.construction?.id??a.construction?.type??(typeof a.construction==='string'?a.construction:null),armies:a.armies.map(u=>({uid:u.uid,type:u.type,hp:u.hp}))}));
           window.initTest=async seed=>{
             await WC2_XML.ready;await WC2_XML.loadStage('conquest_4');
             const {geometry}=await WC2OriginalMap.get();
@@ -484,9 +548,9 @@ jobs:
             return {round:g.round,ended:g.ended,result:g.result,sums,countries:p,actions,residual,economic,cleanupActions:cleanupActions.slice(),germany:p.de,coalitionWinner:g._testCoalitionWinner??null,enabled:g.enabled.size,stall:[...(g._aiStallHistory||[])].map(([id,x])=>({id,quiet:x.quiet,stalled:x.stalled,rotated:x.rotated.size,vacated:x.vacated.size}))};
           }
           window.step=()=>{
-            const it=g.animatedTurnActions(!g.player.defeated);let x=it.next();
-            while(!x.done){const a=x.value;let ok=true;if(a.kind==='countryBegin'){const c=g.currentCountry;const planner=WC2StrategyPlanner;g._aiStaticTopology ||=planner.topology(g);g.setStrategicPlan(planner.compute(g._aiStaticTopology,planner.snapshot(g,c)),c);}else if(a.kind!=='countryEnd'){ok=g.executeAiAction(a).ok;if(ok){actions[a.country]=(actions[a.country]||0)+1;if(cleanupSet.has(a))cleanupActions.push({round:g.round,country:a.country,kind:a.kind,from:a.from,to:a.to,target:a.target,card:a.card,uid:a.uid});}}x=it.next(ok);}
-            return stats();
+            trace={};const it=g.animatedTurnActions(!g.player.defeated);let x=it.next();
+            while(!x.done){const a=x.value;let ok=true;if(a.kind==='countryBegin'){const c=g.currentCountry;const planner=WC2StrategyPlanner;g._aiStaticTopology ||=planner.topology(g);g.setStrategicPlan(planner.compute(g._aiStaticTopology,planner.snapshot(g,c)),c);}else if(a.kind!=='countryEnd'){const before=traceBefore(a);ok=g.executeAiAction(a).ok;traceAfter(a,before,ok);if(ok){actions[a.country]=(actions[a.country]||0)+1;if(cleanupSet.has(a))cleanupActions.push({round:g.round,country:a.country,kind:a.kind,from:a.from,to:a.to,target:a.target,card:a.card,uid:a.uid});}}x=it.next(ok);}
+            return {...stats(),audit:{actions:trace,deployment:deployment()}};
           };
           </script>
           HTML
@@ -501,6 +565,9 @@ jobs:
             page.on('pageerror',e=>console.error(e));
             await page.goto('http://localhost:8080/balance-test.html');
             let s=await page.evaluate(seed=>initTest(seed),seed);
+            fs.writeFileSync('ai-methods.json',JSON.stringify(await page.evaluate(()=>auditMethods()),null,2));
+            fs.writeFileSync('ai-topology.json',JSON.stringify(await page.evaluate(()=>auditAreas()),null,2));
+            fs.appendFileSync('ai-trace.jsonl',JSON.stringify({snapshotRound:s.round,initial:true,deployment:await page.evaluate(()=>deployment())})+'\n');
             const expected={de:17,gb:48,fr:81,it:51,es:37,tr:13,pt:6,am:11,bg:4};
             console.log('Initial state',JSON.stringify(s));
             if(s.enabled!==319)throw Error('Unexpected enabled count '+s.enabled);
@@ -512,6 +579,10 @@ jobs:
               if(JSON.stringify([c.units,c.money,c.industry,c.alliance])!==JSON.stringify(expected))throw Error('Unexpected patched initial state '+id+' '+JSON.stringify(c));
             }
             for(;;){
+              if(s.audit){
+                fs.appendFileSync('ai-trace.jsonl',JSON.stringify({snapshotRound:s.round,...s.audit})+'\n');
+                delete s.audit;
+              }
               fs.appendFileSync('rounds.jsonl',JSON.stringify(s)+'\n');
               console.log(seed,s.round,s.sums,JSON.stringify(s.result),'economy',JSON.stringify(s.economic),'cleanup',s.cleanupActions.length,'Germany',s.germany.land,s.germany.units,s.germany.defeated,'stall',JSON.stringify(s.stall.filter(x=>x.stalled)));
               if(s.ended){console.log('CLEANUP',JSON.stringify(s.cleanupActions));fs.writeFileSync('result.json',JSON.stringify({seed,...s},null,2));break;}
@@ -534,12 +605,15 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: wc2-conquest4-balance-v4-seed-${{ matrix.seed }}
+          name: wc2-conquest4-ai-audit-seed-${{ matrix.seed }}
           path: |
             rounds.jsonl
             result.json
             diagnostic.json
             server.log
+            ai-methods.json
+            ai-topology.json
+            ai-trace.jsonl
   summarize:
     if: always()
     needs: [verify, balance]
@@ -548,15 +622,15 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: wc2-conquest4-balance-v4-seed-*
+          pattern: wc2-conquest4-ai-audit-seed-*
           path: results
-      - name: Summarize all 30 outcomes without classifying timeouts as losses
+      - name: Summarize the two reproduced audit seeds
         run: |
           python3 - <<'PY'
           import json, pathlib, statistics, os
           rows=[]
-          for seed in range(1,31):
-              folder=pathlib.Path('results')/f'wc2-conquest4-balance-v4-seed-{seed}'
+          for seed in (18,25):
+              folder=pathlib.Path('results')/f'wc2-conquest4-ai-audit-seed-{seed}'
               final=folder/'result.json'
               log=folder/'rounds.jsonl'
               history=[]
@@ -602,9 +676,9 @@ jobs:
               rows.append(row)
           counts={k:sum(r['outcome']==k for r in rows) for k in ['axis_win','allies_win','coalition_draw','axis_economic_win','allies_economic_win','economic_draw','unfinished']}
           completed=[r['round'] for r in rows if r['outcome']!='unfinished' and r['round'] is not None]
-          summary={'sample_size':30,'counts':counts,'mean_completed_round':statistics.mean(completed) if completed else None,'median_completed_round':statistics.median(completed) if completed else None,'rows':rows}
+          summary={'sample_size':2,'counts':counts,'mean_completed_round':statistics.mean(completed) if completed else None,'median_completed_round':statistics.median(completed) if completed else None,'rows':rows}
           pathlib.Path('balance-summary.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2))
-          lines=['## Conquest 4 balance V4 + anti-stalemate AI V3: 30-seed balance', '', str(counts), '', '| Seed | Outcome | Round | Axis land | Allies land | Min Axis land | Stall rounds |','|---:|---|---:|---:|---:|---:|---:|']
+          lines=['## Conquest 4 AI audit: two deterministic replays', '', str(counts), '', '| Seed | Outcome | Round | Axis land | Allies land | Min Axis land | Stall rounds |','|---:|---|---:|---:|---:|---:|---:|']
           for r in rows:
               lines.append('| '+' | '.join(str(r.get(k,'')) for k in ['seed','outcome','round','axis_land','allies_land','min_axis_land','stall_rounds'])+' |')
           report='\n'.join(lines)+'\n'
@@ -614,7 +688,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: wc2-conquest4-balance-v4-30-seed-summary
+          name: wc2-conquest4-ai-audit-summary
           path: |
             balance-summary.json
             balance-summary.md
