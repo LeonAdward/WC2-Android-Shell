@@ -1,4 +1,4 @@
-name: WC2 AI recruitment saturation gate V1 - V4 controlled tests
+name: WC2 AI stage 2 - deferred hold and lane clearing
 on:
   workflow_dispatch:
     inputs:
@@ -7,7 +7,7 @@ on:
         required: true
         default: wc2-babylon-3
   push:
-    branches: ['test/conquest4-ai-recruitment-gate-v1']
+    branches: ['test/conquest4-ai-deferred-hold-v2']
     paths: ['.github/workflows/wc2-conquest4-ai-v3-300.yml']
 permissions:
   contents: read
@@ -489,6 +489,22 @@ jobs:
         with:
           name: wc2-ai-recruitment-gate-v1-patch
           path: ai-recruitment-gate-patch/
+      - name: Apply stage 2 delayed hold and legal lane clearing
+        run: |
+          echo '81bd7454499288e8f71f63c1026c0f4691d29fda15a03485b15562c2aa38f859  assets/Code/gamecore.js' | sha256sum -c -
+          cp assets/Code/gamecore.js /tmp/gamecore-stage1.js
+          python3 tests/ai_deferred_hold_v2.py assets/Code/gamecore.js
+          echo '6c3a0c3c365dd7c261bb2ab91dec6844d5e98e01f32513c8cf72534c1020f2bb  assets/Code/gamecore.js' | sha256sum -c -
+          node --check assets/Code/gamecore.js
+          mkdir -p ai-stage2-patch/assets/Code
+          cp assets/Code/gamecore.js ai-stage2-patch/assets/Code/
+          diff -u --label assets/Code/gamecore.js /tmp/gamecore-stage1.js --label assets/Code/gamecore.js assets/Code/gamecore.js > ai-stage2-patch/gamecore.diff || test "$?" = 1
+          sha256sum assets/Code/gamecore.js > ai-stage2-patch/sha256.txt
+      - uses: actions/upload-artifact@v4
+        if: matrix.seed == 18
+        with:
+          name: wc2-ai-deferred-hold-v2-patch
+          path: ai-stage2-patch/
       - name: Play real game engine in Chromium until native outcome or round 300
         env:
           SEED: ${{ matrix.seed }}
@@ -550,6 +566,7 @@ jobs:
                 }
               }
               const gate=g._aiRearDraftGate?.get(c.id);if(gate){const {dist,...summary}=gate;d.rearDraftGate=summary;}
+              const stall=g._aiStallHistory?.get(c.id);if(stall?.stage2)d.stage2={round:stall.round,...stall.stage2};
               out[c.id]=d;
             }
             return out;
@@ -677,7 +694,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: wc2-ai-recruitment-gate-v1-seed-${{ matrix.seed }}
+          name: wc2-ai-deferred-hold-v2-seed-${{ matrix.seed }}
           path: |
             rounds.jsonl
             result.json
@@ -694,15 +711,15 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: wc2-ai-recruitment-gate-v1-seed-*
+          pattern: wc2-ai-deferred-hold-v2-seed-*
           path: results
-      - name: Summarize four controlled recruitment-gate tests
+      - name: Summarize four controlled stage-2 tests
         run: |
           python3 - <<'PY'
           import json, pathlib, statistics, os
           rows=[]
           for seed in (1,18,25,30):
-              folder=pathlib.Path('results')/f'wc2-ai-recruitment-gate-v1-seed-{seed}'
+              folder=pathlib.Path('results')/f'wc2-ai-deferred-hold-v2-seed-{seed}'
               final=folder/'result.json'
               log=folder/'rounds.jsonl'
               history=[]
@@ -750,7 +767,7 @@ jobs:
           completed=[r['round'] for r in rows if r['outcome']!='unfinished' and r['round'] is not None]
           summary={'sample_size':4,'counts':counts,'mean_completed_round':statistics.mean(completed) if completed else None,'median_completed_round':statistics.median(completed) if completed else None,'rows':rows}
           pathlib.Path('balance-summary.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2))
-          lines=['## Conquest 4 AI recruitment saturation gate: four controlled tests', '', str(counts), '', '| Seed | Outcome | Round | Axis land | Allies land | Min Axis land | Stall rounds |','|---:|---|---:|---:|---:|---:|---:|']
+          lines=['## Conquest 4 AI stage 2: four controlled tests', '', str(counts), '', '| Seed | Outcome | Round | Axis land | Allies land | Min Axis land | Stall rounds |','|---:|---|---:|---:|---:|---:|---:|']
           for r in rows:
               lines.append('| '+' | '.join(str(r.get(k,'')) for k in ['seed','outcome','round','axis_land','allies_land','min_axis_land','stall_rounds'])+' |')
           report='\n'.join(lines)+'\n'
@@ -760,7 +777,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: wc2-ai-recruitment-gate-v1-summary
+          name: wc2-ai-deferred-hold-v2-summary
           path: |
             balance-summary.json
             balance-summary.md
