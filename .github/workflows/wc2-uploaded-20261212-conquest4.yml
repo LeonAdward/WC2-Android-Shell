@@ -1,0 +1,312 @@
+name: WC2 uploaded APK 2026-12-12 Conquest 4 - 30 AI seeds
+on:
+  workflow_dispatch:
+  push:
+    branches: ['main']
+    paths: ['.github/workflows/wc2-uploaded-20261212-conquest4.yml','tests/reconstruct_uploaded_20261212_conquest4.sh','tests/uploaded-20261212-conquest4*']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reconstruct and verify exact uploaded Conquest 4 gameplay baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download wc2-babylon-3 -R "$GITHUB_REPOSITORY" -p '*.apk' -O game.apk
+          echo 'bf05e9e6e478e2549915e1c570d7d0ea63bf3e5bd1955dfabfacdf1e3fcaa6a1  game.apk' | sha256sum -c -
+          unzip -q game.apk 'assets/*'
+          bash tests/reconstruct_uploaded_20261212_conquest4.sh | tee exact-baseline.log
+          sha256sum -c tests/uploaded-20261212-conquest4.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uploaded-20261212-conquest4-verification
+          path: |
+            exact-baseline.log
+            tests/uploaded-20261212-conquest4.sha256
+            assets/wc2/expanded/conquest_4.xml
+            assets/wc2/expanded/conquest_4.bin
+  balance:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reconstruct and verify exact uploaded Conquest 4 gameplay baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download wc2-babylon-3 -R "$GITHUB_REPOSITORY" -p '*.apk' -O game.apk
+          echo 'bf05e9e6e478e2549915e1c570d7d0ea63bf3e5bd1955dfabfacdf1e3fcaa6a1  game.apk' | sha256sum -c -
+          unzip -q game.apk 'assets/*'
+          bash tests/reconstruct_uploaded_20261212_conquest4.sh | tee exact-baseline.log
+          sha256sum -c tests/uploaded-20261212-conquest4.sha256
+      - name: Play real game engine in Chromium until native outcome or round 300
+        env:
+          SEED: ${{ matrix.seed }}
+        run: |
+          npm install playwright-core@1.56.1
+          cat > assets/balance-test.html <<'HTML'
+          <!doctype html><script src="Code/xml_loader.js"></script><script src="Code/original_map_loader.js"></script><script src="Code/ai_strategy_planner.js"></script><script src="Code/gamecore.js"></script><script>
+          let g,actions={},cleanupActions=[],cleanupSet=new WeakSet();
+          let trace={},lastMoves=new Map();
+          function areaMeta(a){return a?{id:a.id,owner:a.country?.id??null,alliance:a.country?.alliance??null,sea:!!a.sea,construction:a.construction,level:a.level,units:a.armies.length,hp:a.armies.reduce((s,u)=>s+u.hp,0)}:null;}
+          function traceBefore(a){
+            const from=g.areas[a.from],to=g.areas[a.to??a.target];
+            const u=from?.armies.find(u=>u.uid===a.uid)??from?.armies[a.armyIndex];
+            return {from:areaMeta(from),to:areaMeta(to),uid:a.uid??u?.uid??null,type:u?.type??null,tech:g.currentCountry.tech,techTurn:g.currentCountry.techTurn,money:g.currentCountry.money,industry:g.currentCountry.industry,front:g._aiEconomicFront?.get(g.currentCountry.id)};
+          }
+          function traceAfter(a,b,ok){
+            const cid=a.country??g.currentCountry?.id??'unknown';
+            const t=trace[cid]??=( {kinds:{},cards:{},landCaptures:0,seaOwnerChanges:0,reverseMoves:0,ownMoves:0,alliedMoves:0,attackTargetHpNetLoss:0,attackSourceHpNetLoss:0,samples:[]} );
+            const add=(m,k)=>{const x=m[k]??={ok:0,failed:0};x[ok?'ok':'failed']++};
+            add(t.kinds,String(a.kind));
+            if(a.kind==='card')add(t.cards,String(a.card));
+            if(a.kind==='card'&&[14,15,21].includes(a.card)){
+              (t.economicCards??=[]).push({card:a.card,target:a.target,ok:!!ok,priority:!!a.stage3Investment,front:b.front??null,before:b.to,after:areaMeta(g.areas[a.target]),techBefore:b.tech,techAfter:g.currentCountry.tech,techTurnBefore:b.techTurn,techTurnAfter:g.currentCountry.techTurn,moneySpent:b.money-g.currentCountry.money,industrySpent:b.industry-g.currentCountry.industry});
+            }
+            if(!ok){if(t.samples.length<25)t.samples.push({reason:'failed',kind:a.kind,from:a.from,to:a.to,target:a.target,card:a.card,uid:b.uid});return;}
+            const after=areaMeta(g.areas[a.to??a.target]);
+            if(after&&b.to&&after.owner!==b.to.owner&&after.owner===cid){
+              if(after.sea)t.seaOwnerChanges++;else if(after.alliance!==b.to.alliance)t.landCaptures++;
+            }
+            if(a.kind==='attack'&&b.to&&after){
+              t.attackTargetHpNetLoss+=b.to.hp-after.hp;
+              const f=areaMeta(g.areas[a.from]);if(f&&b.from)t.attackSourceHpNetLoss+=b.from.hp-f.hp;
+            }
+            if(a.kind==='move'){
+              if(b.to?.owner===cid)t.ownMoves++;
+              else if(b.from?.alliance&&b.from.alliance===b.to?.alliance)t.alliedMoves++;
+              if(b.uid!=null&&Number.isInteger(a.from)&&Number.isInteger(a.to)){
+                const prev=lastMoves.get(b.uid);
+                if(prev&&prev.from===a.to&&prev.to===a.from&&g.round-prev.round<=2){
+                  t.reverseMoves++;if(t.samples.length<25)t.samples.push({reason:'reverse',uid:b.uid,type:b.type,from:a.from,to:a.to,previousRound:prev.round,round:g.round});
+                }
+                lastMoves.set(b.uid,{from:a.from,to:a.to,round:g.round});
+              }
+            }
+          }
+          function deployment(){
+            const out={},areas=g.areas.filter(a=>a?.enabled),byId=new Map(areas.map(a=>[a.id,a]));
+            const reverse=new Map();for(const a of areas)for(const id of a.neighbors||[]){if(!byId.has(id))continue;if(!reverse.has(id))reverse.set(id,[]);reverse.get(id).push(a.id);}
+            for(const c of g.countries){
+              const own=areas.filter(a=>a.country===c),land=own.filter(a=>!a.sea);
+              const front=land.filter(a=>(a.neighbors||[]).some(id=>{const b=byId.get(id);return b?.country&&b.country.alliance!==c.alliance&&['a','b','c'].includes(b.country.alliance)&&!b.sea;}));
+              const dist=new Map(front.map(a=>[a.id,0])),q=front.map(a=>a.id);
+              for(let i=0;i<q.length;i++)for(const id of reverse.get(q[i])||[]){const b=byId.get(id);if(b?.country!==c||b.sea||dist.has(id))continue;dist.set(id,dist.get(q[i])+1);q.push(id);}
+              const d={frontTiles:front.length,frontUnits:0,nearUnits:0,rearUnits:0,noOwnLandRouteUnits:0,seaUnits:0,occupiedLandTiles:0,landTilesWith4OrMoreUnits:0,types:{},maxStack:0};
+              for(const a of own){
+                d.maxStack=Math.max(d.maxStack,a.armies.length);
+                if(!a.sea&&a.armies.length)d.occupiedLandTiles++;
+                if(!a.sea&&a.armies.length>=4)d.landTilesWith4OrMoreUnits++;
+                for(const u of a.armies){
+                  d.types[u.type]=(d.types[u.type]||0)+1;
+                  if(a.sea)d.seaUnits++;else if(!dist.has(a.id))d.noOwnLandRouteUnits++;else if(dist.get(a.id)===0)d.frontUnits++;else if(dist.get(a.id)<=2)d.nearUnits++;else d.rearUnits++;
+                }
+              }
+              const gate=g._aiRearDraftGate?.get(c.id);if(gate){const {dist,...summary}=gate;d.rearDraftGate=summary;}
+              const stall=g._aiStallHistory?.get(c.id);if(stall?.stage2)d.stage2={round:stall.round,...stall.stage2};
+              out[c.id]=d;
+            }
+            return out;
+          }
+          window.auditMethods=()=>{
+            const out={};for(let p=g;p&&p!==Object.prototype;p=Object.getPrototypeOf(p))for(const n of Object.getOwnPropertyNames(p)){
+              if(!/^(ai|reachable|executeAiAction|animatedTurnActions|stackSlotsUsed|canUseCard|isOccupationBlocked|collectNativeDefeatedCountries|isAwaitingEntry)/.test(n)||n in out)continue;
+              const d=Object.getOwnPropertyDescriptor(p,n);if(typeof d?.value==='function')out[n]=Function.prototype.toString.call(d.value);
+            }
+            return out;
+          };
+          window.auditAreas=()=>g.areas.filter(a=>a?.enabled).map(a=>({id:a.id,sea:!!a.sea,owner:a.country?.id??null,neighbors:[...(a.neighbors||[])],construction:a.construction?.id??a.construction?.type??(typeof a.construction==='string'?a.construction:null),armies:a.armies.map(u=>({uid:u.uid,type:u.type,hp:u.hp}))}));
+          window.initTest=async seed=>{
+            await WC2_XML.ready;await WC2_XML.loadStage('conquest_4');
+            const {geometry}=await WC2OriginalMap.get();
+            const s=WC2_SCENARIOS.stages.conquest_4;
+            let n=seed>>>0;Math.random=()=>{n=(Math.imul(1664525,n)+1013904223)>>>0;return n/4294967296;};
+            window.WC2_PROFILE={level:WC2_SCENARIOS.commanders[s.countries.find(c=>c.id==='gb').commander]?.rank??8,warMedal:[0,0,0,0,0,0]};
+            g=new WC2Core.Game('conquest_4','gb',geometry,WC2_SCENARIOS,WC2_ENABLE);
+            g.player.taxRate=Number(s.countries.find(c=>c.id==='gb').taxfactor);
+            // Test-only coalition end rule. Country elimination uses the native function.
+            // A defeated observer must not end the war while its coalition survives.
+            const nativeCheck=g.checkResult.bind(g);
+            g.checkResult=function(){
+              if(this.ended)return this.result;
+              this.collectNativeDefeatedCountries();
+              const side=k=>this.countries.filter(c=>(c.entryAlliance||c.alliance)===k);
+              const a=side('a').every(c=>this.isConquested(c));
+              const b=side('b').every(c=>this.isConquested(c));
+              if(!a&&!b)return null;
+              this._testCoalitionWinner=a&&b?'draw':a?'b':'a';
+              if((a&&!b&&!this.isConquested(this.player))||(b&&!a)){
+                const r=nativeCheck();if(r)return r;
+              }
+              this.ended=true;this.aiClearStrategyOnTerminal();
+              this.result={win:this._testCoalitionWinner==='b',round:this.round,mode:'conquest',testCoalitionOnly:true};
+              return this.result;
+            };
+            const original=g.aiResidualOccupationAction;
+            g.aiResidualOccupationAction=function(...args){const a=original.apply(this,args);if(a)cleanupSet.add(a);return a;};
+            for(const c of g.countries){const row=s.countries.find(x=>x.id===c.id);if(c.taxRate!==Number(row.taxfactor))throw Error('AI tax rate mismatch '+c.id);}
+            return stats();
+          };
+          function stats(){
+            const p={};for(const c of g.countries)p[c.id]={land:0,sea:0,units:0,hp:0,money:c.money,industry:c.industry,alliance:c.alliance,defeated:c.defeated,taxRate:c.taxRate,tech:c.tech,techTurn:c.techTurn,income:c.defeated?{money:0,industry:0}:g.income(c)};
+            for(const a of g.areas)if(a.enabled&&a.country){const x=p[a.country.id];x[a.sea?'sea':'land']++;x.units+=a.armies.length;for(const u of a.armies)x.hp+=u.hp;}
+            const sums={a:0,b:0};for(const x of Object.values(p))if(x.alliance in sums)sums[x.alliance]+=x.land;
+            const residual={};for(const side of ['a','b'])if(sums[side]<=5){residual[side]=g.areas.filter(a=>a.enabled&&!a.sea&&a.country?.alliance===side).map(a=>({id:a.id??a.index??g.areas.indexOf(a),country:a.country.id,units:a.armies.length,construction:a.construction?.id??a.construction?.type??(typeof a.construction==='string'?a.construction:null)}));}
+            const economic={a:{money:0,industry:0,total:0},b:{money:0,industry:0,total:0}};
+            for(const c of Object.values(p)){const e=economic[c.alliance];if(e){e.money+=c.income.money;e.industry+=c.income.industry;e.total+=c.income.money+c.income.industry;}}
+            return {round:g.round,ended:g.ended,result:g.result,sums,countries:p,actions,residual,economic,cleanupActions:cleanupActions.slice(),germany:p.de,coalitionWinner:g._testCoalitionWinner??null,enabled:g.enabled.size,stall:[...(g._aiStallHistory||[])].map(([id,x])=>({id,quiet:x.quiet,stalled:x.stalled,rotated:x.rotated.size,vacated:x.vacated.size}))};
+          }
+          window.step=()=>{
+            trace={};const it=g.animatedTurnActions(!g.player.defeated);let x=it.next();
+            while(!x.done){const a=x.value;let ok=true;if(a.kind==='countryBegin'){const c=g.currentCountry;const planner=WC2StrategyPlanner;g._aiStaticTopology ||=planner.topology(g);g.setStrategicPlan(planner.compute(g._aiStaticTopology,planner.snapshot(g,c)),c);}else if(a.kind!=='countryEnd'){const before=traceBefore(a);ok=g.executeAiAction(a).ok;traceAfter(a,before,ok);if(ok){actions[a.country]=(actions[a.country]||0)+1;if(cleanupSet.has(a))cleanupActions.push({round:g.round,country:a.country,kind:a.kind,from:a.from,to:a.to,target:a.target,card:a.card,uid:a.uid});}}x=it.next(ok);}
+            return {...stats(),audit:{actions:trace,deployment:deployment()}};
+          };
+          </script>
+          HTML
+          python3 -m http.server 8080 --directory assets > server.log 2>&1 &
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright-core';
+          import fs from 'node:fs';
+          const browser=await chromium.launch({channel:'chrome',args:['--disable-background-timer-throttling','--disable-renderer-backgrounding']});
+          const seed=Number(process.env.SEED);
+          try{
+            const page=await browser.newPage();
+            page.on('pageerror',e=>console.error(e));
+            await page.goto('http://localhost:8080/balance-test.html');
+            let s=await page.evaluate(seed=>initTest(seed),seed);
+            fs.writeFileSync('ai-methods.json',JSON.stringify(await page.evaluate(()=>auditMethods()),null,2));
+            fs.writeFileSync('ai-topology.json',JSON.stringify(await page.evaluate(()=>auditAreas()),null,2));
+            fs.appendFileSync('ai-trace.jsonl',JSON.stringify({snapshotRound:s.round,initial:true,deployment:await page.evaluate(()=>deployment())})+'\n');
+            const expected={de:17,gb:46,fr:81,it:50,es:37,tr:13,pt:6,am:10,bg:4};
+            console.log('Initial state',JSON.stringify(s));
+            if(s.enabled!==327)throw Error('Unexpected enabled count '+s.enabled);
+            if(s.countries.tr.alliance!=='n')throw Error('Turkey entry rule not retained');
+            for(const [id,count] of Object.entries(expected))if(!s.countries[id]||s.countries[id].land+s.countries[id].sea!==count)throw Error('Unexpected initial territory '+id+' '+JSON.stringify(s.countries[id]));
+            const init={de:[28,750,440,'a'],gb:[49,800,470,'b'],fr:[22,350,180,'b'],it:[43,600,320,'a'],es:[18,260,130,'a'],tr:[11,220,100,'n'],pt:[5,90,45,'n'],am:[31,1050,620,'b'],bg:[4,120,60,'a']};
+            for(const [id,expected] of Object.entries(init)){
+              const c=s.countries[id];
+              if(JSON.stringify([c.units,c.money,c.industry,c.alliance])!==JSON.stringify(expected))throw Error('Unexpected patched initial state '+id+' '+JSON.stringify(c));
+            }
+            for(;;){
+              if(s.audit){
+                fs.appendFileSync('ai-trace.jsonl',JSON.stringify({snapshotRound:s.round,...s.audit})+'\n');
+                delete s.audit;
+              }
+              fs.appendFileSync('rounds.jsonl',JSON.stringify(s)+'\n');
+              console.log(seed,s.round,s.sums,JSON.stringify(s.result),'economy',JSON.stringify(s.economic),'cleanup',s.cleanupActions.length,'Germany',s.germany.land,s.germany.units,s.germany.defeated,'stall',JSON.stringify(s.stall.filter(x=>x.stalled)));
+              if(s.ended){console.log('CLEANUP',JSON.stringify(s.cleanupActions));fs.writeFileSync('result.json',JSON.stringify({seed,...s},null,2));break;}
+              if(s.round>=300){
+                const a=s.economic.a.total,b=s.economic.b.total;
+                const outcome=a>b?'axis_economic_win':a<b?'allies_economic_win':'economic_draw';
+                fs.writeFileSync('result.json',JSON.stringify({seed,...s,adjudication:{method:'round_300_income',outcome,economic:s.economic}},null,2));
+                console.log('ROUND300',outcome,JSON.stringify(s.economic),JSON.stringify(s.residual));break;
+              }
+              let timer;
+              try{
+                s=await Promise.race([page.evaluate(()=>step()),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('single round exceeds 60 seconds')),60000)})]);
+              }catch(e){
+                fs.writeFileSync('diagnostic.json',JSON.stringify({seed,reason:'round_execution_error',message:String(e),...s},null,2));
+                console.error(e);throw e;
+              }finally{clearTimeout(timer);}
+            }
+          }finally{await browser.close();}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wc2-uploaded-20261212-conquest4-seed-${{ matrix.seed }}
+          path: |
+            rounds.jsonl
+            result.json
+            diagnostic.json
+            server.log
+            ai-methods.json
+            ai-topology.json
+            ai-trace.jsonl
+  summarize:
+    if: always()
+    needs: [verify, balance]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wc2-uploaded-20261212-conquest4-seed-*
+          path: results
+      - name: Summarize 30 exact-APK Conquest 4 tests
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, statistics, os
+          rows=[]
+          for seed in range(1,31):
+              folder=pathlib.Path('results')/f'wc2-uploaded-20261212-conquest4-seed-{seed}'
+              final=folder/'result.json'
+              log=folder/'rounds.jsonl'
+              history=[]
+              if log.exists():
+                  for line in log.read_text().splitlines():
+                      try: history.append(json.loads(line))
+                      except json.JSONDecodeError: pass
+              row={'seed':seed,'outcome':'unfinished','round':None,'axis_land':None,'allies_land':None}
+              last=history[-1] if history else {}
+              if final.exists():
+                  last=json.loads(final.read_text())
+                  result=last.get('result') or {}
+                  adjudication=last.get('adjudication')
+                  if adjudication and adjudication.get('method')=='round_300_income':
+                      row['outcome']=adjudication['outcome']
+                      row['adjudication']=adjudication
+                  elif last.get('ended'):
+                      winner=last.get('coalitionWinner')
+                      row['outcome']={'a':'axis_win','b':'allies_win','draw':'coalition_draw'}.get(winner,'unfinished')
+                      row['native_result']=result
+                      row['test_coalition_only']=bool(result.get('testCoalitionOnly'))
+              if last:
+                  row.update(round=last['round'],axis_land=last['sums']['a'],allies_land=last['sums']['b'])
+              diag=folder/'diagnostic.json'
+              if diag.exists():
+                  row['diagnostic']=json.loads(diag.read_text())
+              if history:
+                  row['min_axis_land']=min(s['sums']['a'] for s in history)
+                  row['stall_rounds']=sum(any(x.get('stalled') for x in s.get('stall',[])) for s in history)
+                  row['checkpoints']={str(r):next((s['sums'] for s in history if s['round']==r),None) for r in [10,21,31,45,60,90,120,200,300]}
+                  row['final_countries']=last.get('countries',{})
+                  row['initial_countries']=history[0].get('countries',{})
+                  row['country_checkpoints']={str(r):next((s['countries'] for s in history if s['round']==r),None) for r in [10,21,31,45,60,90,120,200,300]}
+                  row['native_result']=last.get('result')
+                  row['economic']=last.get('economic')
+                  row['cleanup_actions']=last.get('cleanupActions',[])
+                  row['germany_initial_land']=history[0]['countries']['de']['land']
+                  row['germany_min_land_first20']=min(s['countries']['de']['land'] for s in history if s['round']<=20)
+                  row['germany_defeat_round']=next((s['round'] for s in history if s['countries']['de']['defeated']),None)
+                  row['germany_final_land']=last['countries']['de']['land']
+                  row['turkey_entry_round']=next((s['round'] for s in history if s['countries']['tr']['alliance']=='b'),None)
+                  row['defeat_rounds']={id:next((s['round'] for s in history if s['countries'][id]['defeated']),None) for id in history[0]['countries']}
+              rows.append(row)
+          counts={k:sum(r['outcome']==k for r in rows) for k in ['axis_win','allies_win','coalition_draw','axis_economic_win','allies_economic_win','economic_draw','unfinished']}
+          completed=[r['round'] for r in rows if r['outcome']!='unfinished' and r['round'] is not None]
+          summary={'sample_size':30,'counts':counts,'mean_completed_round':statistics.mean(completed) if completed else None,'median_completed_round':statistics.median(completed) if completed else None,'rows':rows}
+          pathlib.Path('balance-summary.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2))
+          lines=['## Uploaded APK Conquest 4: 30 deterministic AI tests', '', str(counts), '', '| Seed | Outcome | Round | Axis land | Allies land | Min Axis land | Stall rounds |','|---:|---|---:|---:|---:|---:|---:|']
+          for r in rows:
+              lines.append('| '+' | '.join(str(r.get(k,'')) for k in ['seed','outcome','round','axis_land','allies_land','min_axis_land','stall_rounds'])+' |')
+          report='\n'.join(lines)+'\n'
+          print(report)
+          pathlib.Path('balance-summary.md').write_text(report)
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:f.write(report)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wc2-uploaded-20261212-conquest4-summary
+          path: |
+            balance-summary.json
+            balance-summary.md

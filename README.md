@@ -6,3 +6,6 @@ JDK 17 / Gradle 8.9 / AGP 8.7.3 / Android SDK 35 / Android 11+。
 输出：`app/build/outputs/apk/debug/app-debug.apk`。
 完整游戏模式可在本地将 APK 放到根目录 game-assets.apk，或放置 app/src/main/assets/index.html 及资源；不要提交游戏资源。
 保留 localhost:8080、原包名以及桥接接口 WC2Android.getMemorySnapshot / getBridgeVersion / exportDiagnostics / exitGame。GPU 物理占用及 WebView 渲染进程内存未知时返回 null。
+
+## 2026-12-12 上传 APK：征服4测试基准
+用户上传 APK SHA256：51e781e159a613db7375d96535ebb95d46609327471b31ab2de4d303d7687170。仓库 Release 仍是旧 APK；新的主分支工作流从固定 Release 重建并逐文件验证实际征服4所需核心逻辑、地图和剧本（16项 SHA256）。不使用旧 V4/V5 平衡覆盖，不代表整个 APK、其他剧本或 Android 壳已经逐字节同步。完整 APK 构建请使用用户上传的原始文件。运行 `WC2 uploaded APK 2026-12-12 Conquest 4 - 30 AI seeds`，仅测试层将英国观察者作为AI并按阵营终局或第300回合实际收入判定。
