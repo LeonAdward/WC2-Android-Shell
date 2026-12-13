@@ -1,0 +1,233 @@
+--- a/assets/Code/babylon_battle3d.js
++++ b/assets/Code/babylon_battle3d.js
+@@ -649,39 +649,41 @@
+    wc2Budget=(kind,fallback)=>global.WC2_MEMORY_POLICY?.limit(kind)||fallback,
+  
+    IMPORTED_IDLE_MS=6000, MAX_OFFSCREEN_UNIT_RELEASE=64, HD_TEXTURE_BUDGET=64*1024*1024;
+- // V7 unified GPU submission schedule. Limits queue starts and not textures'
+- // resolution or the complexity of already-resident, visible models.
+- const V7_GPU_SUBMIT_GAP_MS=26,
+-   V7_RECENT_MODEL_MS=7000, V7_GPU_MIB=1048576;
+- // Adaptive viewport model streaming. These are scheduling limits, not new
+- // memory budgets: one model still owns the GPU upload lane at a time.
+- // "Fast" can admit the next visible model immediately; elevated pressure
+- // reduces upload bursts without changing the original GLB/LOD mapping.
+- const WC2_ADAPTIVE_MODEL_PROFILES=[
+-   {mode:'fast',basePauseMs:0,upgradePauseMs:8,baseGpuGapMs:10,upgradeGpuGapMs:16,buildLimit:30,buildBudgetMs:8},
+-   {mode:'balanced',basePauseMs:18,upgradePauseMs:55,baseGpuGapMs:20,upgradeGpuGapMs:36,buildLimit:20,buildBudgetMs:6},
+-   {mode:'cautious',basePauseMs:90,upgradePauseMs:220,baseGpuGapMs:52,upgradeGpuGapMs:105,buildLimit:8,buildBudgetMs:3},
+-   {mode:'critical',basePauseMs:220,upgradePauseMs:520,baseGpuGapMs:115,upgradeGpuGapMs:185,buildLimit:3,buildBudgetMs:2}
+- ];
+- function wc2AdaptiveModelUploadStep(frameMs,gpuRatio,memoryPressure,previous,now){
+-   const validFrame=Number.isFinite(frameMs)&&frameMs>0&&frameMs<500?frameMs:0;
+-   const prevFrame=previous?.smoothedFrameMs||0;
+-   const smoothedFrameMs=validFrame?(prevFrame?prevFrame*.58+validFrame*.42:validFrame):prevFrame;
+-   const sampledFrame=Math.max(smoothedFrameMs,validFrame>=42?validFrame:0);
+-   const ratio=Number.isFinite(gpuRatio)?Math.max(0,gpuRatio):0;
+-   let requestedLevel=sampledFrame>=19||ratio>=.70?1:0;
+-   if(sampledFrame>=28||ratio>=.84||memoryPressure==='warning')requestedLevel=2;
+-   if(sampledFrame>=42||ratio>=.95||memoryPressure==='critical')requestedLevel=3;
+-   let level=requestedLevel,lowerSince=0;
+-   // Relieve throttling only after a continuous calm interval. Escalate on
+-   // pressure immediately so a sudden camera pan cannot flood WebGL uploads.
+-   if(previous&&requestedLevel<previous.level){
+-    lowerSince=previous.lowerSince||now;
+-    if(now-lowerSince<900)level=previous.level;
+-    else lowerSince=0;
+-   }
+-   return {...WC2_ADAPTIVE_MODEL_PROFILES[level],level,lowerSince,
+-    smoothedFrameMs,gpuRatio:ratio,memoryPressure};
++ const V7_RECENT_MODEL_MS=7000, V7_GPU_MIB=1048576;
++ // The UI loop targets 60 Hz. Reserve time for rendering and frame jitter.
++ function viewportPacing(frame,previous,ratio,pressure){
++   const target=1000/60;
++   const cost=Number.isFinite(frame)&&frame>0?frame:target*.75;
++   const average=previous?previous.smoothedFrameMs*.8+cost*.2:cost;
++   const slack=Math.max(0,target*.9-Math.max(cost,average));
++   const scale=pressure==='critical'?0:pressure==='warning' ? .2:Math.min(1,Math.max(0,(1-ratio)*4));
++   const available=slack*scale;
++   return {mode:'feedback',smoothedFrameMs:average,gpuRatio:ratio,memoryPressure:pressure,
++    buildBudgetMs:available*.45,uploadBudgetMs:available*.35};
++ }
++ function releaseFence(lane){
++   if(!lane.fence)return;
++   try{lane.gl.deleteSync(lane.fence);}catch(_){}
++   lane.fence=null;
++ }
++ function gpuReady(lane){
++   if(!lane.fence)return true;
++   const gl=lane.gl;
++   try{
++    const status=gl.clientWaitSync(lane.fence,0,0);
++    if(status===gl.TIMEOUT_EXPIRED&&++lane.polls<8)return false;
++    if(status===gl.WAIT_FAILED||status===gl.TIMEOUT_EXPIRED)lane.noSync=true;
++   }catch(_){lane.noSync=true;}
++   releaseFence(lane);
++   return true;
++ }
++ function markBatch(lane,gl){
++   if(lane.noSync||!gl?.fenceSync||!gl.clientWaitSync)return;
++   try{
++    lane.gl=gl;lane.polls=0;
++    lane.fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
++    if(!lane.fence)lane.noSync=true;
++   }catch(_){lane.noSync=true;}
+  }
+  // BabylonJS 9.35.0 Scene.isDisposed is a BOOLEAN property, not a method.
+  // Optional-calling this boolean invokes false as a function and throws.
+@@ -2706,25 +2708,6 @@
+      if(frameMs>18)return {swaps:2,decoders:2};
+      return {swaps:3,decoders:2};
+     }
+-    gpuSubmissionGap(kind){
+-    const basic=kind==='base-texture'||kind==='base-geometry'||String(kind).startsWith('viewport-');
+-    if(kind==='base-texture'||kind==='base-geometry'||kind==='model-texture'||kind==='model-geometry'){
+-     const pacing=this.adaptiveModelUploadPolicy();
+-     // Camera movement can already make frame times volatile; keep optional
+-     // upgrades behind the current viewport's basic geometry.
+-     const gap=basic?pacing.baseGpuGapMs:pacing.upgradeGpuGapMs;
+-     return !basic&&this.isCameraGpuBusy()?Math.max(32,gap):gap;
+-    }
+-    const pressure=global.WC2_MEMORY_POLICY?.sample()||'normal';
+-    const frameMs=Number(global.WC2_BABYLON_APP?._lastFrameMs)||0;
+-    if(pressure==='critical')return basic?64:160;
+-    if(pressure==='warning'||frameMs>28)return basic?40:96;
+-    if(frameMs>18)return basic?32:64;
+-    if(basic)return 20;
+-    if(this.hasPendingBaseUnits(true))return 64;
+-    if(this.isCameraGpuBusy())return this.cameraAltitude()>=17?32:64;
+-    return V7_GPU_SUBMIT_GAP_MS;
+-   }
+    async v7WaitGpuSubmission(kind,isCurrent,bytes=512*1024,file=null){
+      const modelKind=/^(base|model)-(texture|geometry)$/.test(kind);
+      const scene=this.scene,epoch=this._v8SceneEpoch,signal=this._resourceAbort?.signal;
+@@ -2755,10 +2738,14 @@
+         if(!lane.queue.length)break;
+         if(!await this.waitForResourceWindow(current)||!await this.waitForSceneTurn('frame',16,epoch,signal))break;
+         if(!current())break;
+-        const pressure=global.WC2_MEMORY_POLICY?.sample()||'normal',ms=Number(global.WC2_BABYLON_APP?._lastFrameMs)||0;
++        if(!gpuReady(lane))continue;
+         const busy=this.isCameraGpuBusy();
+-        const cap=(pressure!=='normal'||ms>28?1:ms>20||busy?2:4)*1048576;
+-        const max=this._initializing?this.openingConcurrency():pressure!=='normal'||ms>28?1:busy||ms>20?2:3;
++        const pacing=this.adaptiveModelUploadPolicy();
++        const budget=pacing.uploadBudgetMs*(busy ? .5:1);
++        const start=performance.now();
++        // One grant ensures progress even when a single asset exceeds the budget.
++        const max=this._initializing?this.openingConcurrency():8;
++        const cap=Math.min(8*1048576,budget*(lane.bytesPerMs||524288));
+         let used=0,count=0;lane.frames++;
+         while(current()&&lane.queue.length&&count<max&&!this.isResourceStreamingPaused()){
+            const mode=global.WC2_MEMORY_POLICY?.viewportMode()||'open';
+@@ -2784,6 +2771,7 @@
+            let j=lane.queue[0];
+            for(const q of lane.queue)if(compare(q,j)<0)j=q;
+            if(!j.live()){lane.queue.splice(lane.queue.indexOf(j),1);j.resolve(false);continue;}
++           if(count&&performance.now()-start+(lane.costs?.[j.kind]??.5)>=budget)break;
+            if(count&&used+j.bytes>cap){
+             let fit=null;const priority=scores.get(j).rank;
+             for(const q of lane.queue)if(q!==j&&scores.get(q).rank===priority&&used+q.bytes<=cap&&q.live()&&(!fit||compare(q,fit)<0))fit=q;
+@@ -2791,15 +2779,22 @@
+            }
+            lane.queue.splice(lane.queue.indexOf(j),1);used+=j.bytes;count++;lane.bytes+=j.bytes;lane.lastFamily=family(j);
+          this._v7GpuSubmitted++;this._v7LastSubmissionAt=performance.now();if(busy)this._v13GestureSubmissions++;
++         const before=performance.now();
+          j.resolve(true);
+-         // Let the admitted caller submit its synchronous GPU work first.
++         // Resume the grant wrapper, then the caller performing the upload.
++         await Promise.resolve();
+          await Promise.resolve();
++         const elapsed=Math.max(.1,performance.now()-before);
++         lane.costs??=Object.create(null);
++         lane.costs[j.kind]=(lane.costs[j.kind]??elapsed)*.75+elapsed*.25;
++         lane.bytesPerMs=(lane.bytesPerMs||524288)*.8+j.bytes/elapsed*.2;
+         }
++        if(count&&current()&&lane.queue.length)markBatch(lane,this.engine?._gl);
+         if(lane.queue.length){this._v7GpuDeferred+=lane.queue.length;this._v7GpuWaitFrames++;}
+-       }}finally{for(const j of lane.queue.splice(0))j.resolve(false);lane.running=false;}
++       }}finally{releaseFence(lane);for(const j of lane.queue.splice(0))j.resolve(false);lane.running=false;}
+       }).catch(error=>console.warn('[WC2 P29] GPU lane retired',error));
+      }
+-     return promise;
++     return await promise;
+     }
+    async withTerrainGpuSlot(tile,upload){
+     // Geometry uploads are serialized by a promise chain, but are NOT blocked
+@@ -3558,16 +3553,17 @@
+    geometrySourceKey(info){return 'wc2-static/imported/'+info.bin;}
+    adaptiveModelUploadPolicy(){
+     const now=performance.now(),previous=this._adaptiveModelUpload;
+-    // The scene-residency estimate walks tile and texture caches. Do it at most
+-    // once per sampling window, never per frame or per individual model part.
+-    if(previous&&now-previous.sampledAt<450)return previous.policy;
+-    const budget=this.scene&&!sceneDisposed(this.scene)?this.v7GpuBudgetSnapshot():null;
+-    const frameMs=Number(global.WC2_BABYLON_APP?._lastFrameMs)||0;
+-    const ratio=budget&&budget.totalBudget>0?budget.totalUsed/budget.totalBudget:0;
+-    const pressure=this._gpuContextLost?'critical':budget?.pressure||
+-     global.WC2_MEMORY_POLICY?.sample()||'normal';
+-    const policy=wc2AdaptiveModelUploadStep(frameMs,ratio,pressure,previous?.policy,now);
+-    this._adaptiveModelUpload={sampledAt:now,policy};this._adaptiveModelUploadSamples++;
++    // Cache the expensive resource walk separately from frame feedback.
++    const refresh=!previous||now-previous.sampledAt>=450;
++    const budget=refresh&&this.scene&&!sceneDisposed(this.scene)?this.v7GpuBudgetSnapshot():null;
++    const ratio=refresh?(budget?.totalBudget>0?budget.totalUsed/budget.totalBudget:0):previous.policy.gpuRatio;
++    const app=global.WC2_BABYLON_APP;
++    const frame=app?.uiStats?.frames;
++    const pressure=this._gpuContextLost?'critical':global.WC2_MEMORY_POLICY?.sample()||budget?.pressure||'normal';
++    if(!refresh&&frame!=null&&previous.frame===frame&&previous.policy.memoryPressure===pressure)return previous.policy;
++    const policy=viewportPacing(app?._lastFrameMs,previous?.policy,ratio,pressure);
++    this._adaptiveModelUpload={sampledAt:refresh?now:previous.sampledAt,policy,frame};
++    if(refresh)this._adaptiveModelUploadSamples++;
+     return policy;
+    }
+    async waitP16RetiredUploads(current){
+@@ -7379,13 +7375,12 @@
+     if(!this.active||this._initializing||!queue?.length||this.isStrategicOverview())return;
+     const motion=this.isCameraGpuBusy();
+     const pacing=this.adaptiveModelUploadPolicy();
+-    const budgetMs=Math.min(motion?1.3:2.5,Math.max(.35,pacing.buildBudgetMs*.35));
+-    const limit=Math.min(motion?3:6,Math.max(1,Math.floor(pacing.buildLimit/4)));
++    const budgetMs=pacing.buildBudgetMs*(motion ? .15:.3);
+     const started=performance.now();let built=0,examined=0;
+     // A camera gesture may have moved since the queue was generated. Only
+     // currently admitted provinces may create new objects or model requests.
+-    while(this._viewportUnitBuildCursor<queue.length&&built<limit&&examined<24&&
+-      (examined===0||performance.now()-started<budgetMs)){
++    while(this._viewportUnitBuildCursor<queue.length&&examined<24&&
++      (built===0||performance.now()-started+(this._actorCost||0)<budgetMs)){
+      const id=queue[this._viewportUnitBuildCursor++];
+      examined++;
+      if(!this.visible.has(id))continue;
+@@ -7393,8 +7388,10 @@
+      if(!a?.enabled||!a.armies?.length)continue;
+      const old=this.meshes.get(id),sig=this.signature(a);
+      if(old&&old.sig===sig&&!this.unitVisualInvalid(a,old))continue;
++     const actorStart=performance.now();
+      if(old){old._culled=false;this.updateAreaVisual(a,old,sig);}
+      else this.addArea(a);
++     this._actorCost=(this._actorCost||0)*.7+(performance.now()-actorStart)*.3;
+      built++;this._needsUpdate=true;
+     }
+     if(this._viewportUnitBuildCursor>=queue.length){
+@@ -8042,8 +8039,7 @@
+      if(!overview){
+      const modelPacing=this.adaptiveModelUploadPolicy();
+     const buildStarted=performance.now();
+-    const buildLimit=panCooldown?Math.min(modelPacing.buildLimit,highView?8:4):modelPacing.buildLimit;
+-    const buildBudget=panCooldown?Math.min(modelPacing.buildBudgetMs,3):modelPacing.buildBudgetMs;
++    const buildBudget=modelPacing.buildBudgetMs*(panCooldown ? .35:.7);
+     this._v13ViewRefreshes++;
+     // The old LIMIT=96 truncated visible provinces before their units could be
+     // admitted. That made units disappear in dense conquests even when memory
+@@ -8092,8 +8088,10 @@
+       if(old._culled){old._culled=false;this._thinBatchRevision++;}
+      }
+      if(!old||old.sig!==sig||stale){
+-      if(toBuild<buildLimit&&performance.now()-buildStarted<buildBudget){
++      if(toBuild===0||performance.now()-buildStarted+(this._actorCost||0)<buildBudget){
++       const actorStart=performance.now();
+        if(old)this.updateAreaVisual(a,old,sig);else this.addArea(a);
++       this._actorCost=(this._actorCost||0)*.7+(performance.now()-actorStart)*.3;
+        toBuild++;
+       }
+       else{this._pendingBuild=true;deferredActors.push(id);}

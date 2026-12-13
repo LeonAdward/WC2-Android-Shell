@@ -1,0 +1,41 @@
+name: Build and publish viewport v6
+on:
+  push:
+    branches: [wc2-viewport-v6]
+    paths: ['.github/workflows/viewport-v6.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply patch to verified v5 and test
+        run: |
+          gh release download wc2-babylon-5 -p WC2_Babylon.apk
+          echo 'd8b2d4c8c3c08602f442a4a21357c74862e13e4e89c827a911b772bb6b32460f  WC2_Babylon.apk' | sha256sum -c
+          unzip -q WC2_Babylon.apk assets/Code/babylon_battle3d.js
+          git apply patches/viewport-v6.patch
+          node tests/viewport-v6.cjs assets/Code/babylon_battle3d.js
+          zip -qd WC2_Babylon.apk META-INF/ANDROID.RSA META-INF/ANDROID.SF META-INF/MANIFEST.MF
+          zip -q WC2_Babylon.apk assets/Code/babylon_battle3d.js
+      - name: Sign with the same public Android test certificate and verify
+        run: |
+          for suffix in pk8 x509.pem; do
+            curl -fsSL "https://android.googlesource.com/platform/build/+/refs/heads/main/target/product/security/testkey.$suffix?format=TEXT" | base64 -d > "testkey.$suffix"
+          done
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/zipalign" -f 4 WC2_Babylon.apk aligned.apk
+          "$tools/apksigner" sign --key testkey.pk8 --cert testkey.x509.pem --out WC2_Babylon_6.apk aligned.apk
+          "$tools/apksigner" verify --print-certs WC2_Babylon_6.apk | grep -F a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc
+          unzip -tq WC2_Babylon_6.apk
+          unzip -p WC2_Babylon_6.apk assets/Code/babylon_battle3d.js | cmp - assets/Code/babylon_battle3d.js
+          sha256sum WC2_Babylon_6.apk > release.sha256
+      - name: Publish verified draft
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY/releases/480112945 --jq '.draft')" = true
+          gh release upload wc2-babylon-6 WC2_Babylon_6.apk release.sha256 patches/viewport-v6.patch tests/viewport-v6.cjs --clobber
+          gh release edit wc2-babylon-6 --target "$GITHUB_SHA" --notes '基于 v5 的自适应视口调度。沿用 Android 公开测试签名。已通过模拟调度和 APK 校验，未在 Android 真机测帧。' --draft=false --latest
