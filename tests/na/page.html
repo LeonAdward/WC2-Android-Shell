@@ -1,0 +1,117 @@
+<!doctype html><script src="Code/xml_loader.js"></script><script src="Code/original_map_loader.js"></script><script src="Code/ai_strategy_planner.js"></script><script src="Code/gamecore.js"></script><script>
+let g,actions={},cleanupActions=[],cleanupSet=new WeakSet();
+let trace={},lastMoves=new Map();
+function areaMeta(a){return a?{id:a.id,owner:a.country?.id??null,alliance:a.country?.alliance??null,sea:!!a.sea,construction:a.construction,level:a.level,units:a.armies.length,hp:a.armies.reduce((s,u)=>s+u.hp,0)}:null;}
+function traceBefore(a){
+  const from=g.areas[a.from],to=g.areas[a.to??a.target];
+  const u=from?.armies.find(u=>u.uid===a.uid)??from?.armies[a.armyIndex];
+  return {from:areaMeta(from),to:areaMeta(to),uid:a.uid??u?.uid??null,type:u?.type??null,tech:g.currentCountry.tech,techTurn:g.currentCountry.techTurn,money:g.currentCountry.money,industry:g.currentCountry.industry,front:g._aiEconomicFront?.get(g.currentCountry.id)};
+}
+function traceAfter(a,b,ok){
+  const cid=a.country??g.currentCountry?.id??'unknown';
+  const t=trace[cid]??=( {kinds:{},cards:{},landCaptures:0,seaOwnerChanges:0,reverseMoves:0,ownMoves:0,alliedMoves:0,attackTargetHpNetLoss:0,attackSourceHpNetLoss:0,samples:[]} );
+  const add=(m,k)=>{const x=m[k]??={ok:0,failed:0};x[ok?'ok':'failed']++};
+  add(t.kinds,String(a.kind));
+  if(a.kind==='card')add(t.cards,String(a.card));
+  if(a.kind==='card'&&[14,15,21].includes(a.card)){
+    (t.economicCards??=[]).push({card:a.card,target:a.target,ok:!!ok,priority:!!a.stage3Investment,front:b.front??null,before:b.to,after:areaMeta(g.areas[a.target]),techBefore:b.tech,techAfter:g.currentCountry.tech,techTurnBefore:b.techTurn,techTurnAfter:g.currentCountry.techTurn,moneySpent:b.money-g.currentCountry.money,industrySpent:b.industry-g.currentCountry.industry});
+  }
+  if(!ok){if(t.samples.length<25)t.samples.push({reason:'failed',kind:a.kind,from:a.from,to:a.to,target:a.target,card:a.card,uid:b.uid});return;}
+  const after=areaMeta(g.areas[a.to??a.target]);
+  if(after&&b.to&&after.owner!==b.to.owner&&after.owner===cid){
+    if(after.sea)t.seaOwnerChanges++;else if(after.alliance!==b.to.alliance)t.landCaptures++;
+  }
+  if(a.kind==='attack'&&b.to&&after){
+    t.attackTargetHpNetLoss+=b.to.hp-after.hp;
+    const f=areaMeta(g.areas[a.from]);if(f&&b.from)t.attackSourceHpNetLoss+=b.from.hp-f.hp;
+  }
+  if(a.kind==='move'){
+    if(b.to?.owner===cid)t.ownMoves++;
+    else if(b.from?.alliance&&b.from.alliance===b.to?.alliance)t.alliedMoves++;
+    if(b.uid!=null&&Number.isInteger(a.from)&&Number.isInteger(a.to)){
+      const prev=lastMoves.get(b.uid);
+      if(prev&&prev.from===a.to&&prev.to===a.from&&g.round-prev.round<=2){
+        t.reverseMoves++;if(t.samples.length<25)t.samples.push({reason:'reverse',uid:b.uid,type:b.type,from:a.from,to:a.to,previousRound:prev.round,round:g.round});
+      }
+      lastMoves.set(b.uid,{from:a.from,to:a.to,round:g.round});
+    }
+  }
+}
+function deployment(){
+  const out={},areas=g.areas.filter(a=>a?.enabled),byId=new Map(areas.map(a=>[a.id,a]));
+  const reverse=new Map();for(const a of areas)for(const id of a.neighbors||[]){if(!byId.has(id))continue;if(!reverse.has(id))reverse.set(id,[]);reverse.get(id).push(a.id);}
+  for(const c of g.countries){
+    const own=areas.filter(a=>a.country===c),land=own.filter(a=>!a.sea);
+    const front=land.filter(a=>(a.neighbors||[]).some(id=>{const b=byId.get(id);return b?.country&&b.country.alliance!==c.alliance&&['a','b','c'].includes(b.country.alliance)&&!b.sea;}));
+    const dist=new Map(front.map(a=>[a.id,0])),q=front.map(a=>a.id);
+    for(let i=0;i<q.length;i++)for(const id of reverse.get(q[i])||[]){const b=byId.get(id);if(b?.country!==c||b.sea||dist.has(id))continue;dist.set(id,dist.get(q[i])+1);q.push(id);}
+    const d={frontTiles:front.length,frontUnits:0,nearUnits:0,rearUnits:0,noOwnLandRouteUnits:0,seaUnits:0,occupiedLandTiles:0,landTilesWith4OrMoreUnits:0,types:{},maxStack:0};
+    for(const a of own){
+      d.maxStack=Math.max(d.maxStack,a.armies.length);
+      if(!a.sea&&a.armies.length)d.occupiedLandTiles++;
+      if(!a.sea&&a.armies.length>=4)d.landTilesWith4OrMoreUnits++;
+      for(const u of a.armies){
+        d.types[u.type]=(d.types[u.type]||0)+1;
+        if(a.sea)d.seaUnits++;else if(!dist.has(a.id))d.noOwnLandRouteUnits++;else if(dist.get(a.id)===0)d.frontUnits++;else if(dist.get(a.id)<=2)d.nearUnits++;else d.rearUnits++;
+      }
+    }
+    const gate=g._aiRearDraftGate?.get(c.id);if(gate){const {dist,...summary}=gate;d.rearDraftGate=summary;}
+    const stall=g._aiStallHistory?.get(c.id);if(stall?.stage2)d.stage2={round:stall.round,...stall.stage2};
+    out[c.id]=d;
+  }
+  return out;
+}
+window.auditMethods=()=>{
+  const out={};for(let p=g;p&&p!==Object.prototype;p=Object.getPrototypeOf(p))for(const n of Object.getOwnPropertyNames(p)){
+    if(!/^(ai|reachable|executeAiAction|animatedTurnActions|stackSlotsUsed|canUseCard|isOccupationBlocked|collectNativeDefeatedCountries|isAwaitingEntry)/.test(n)||n in out)continue;
+    const d=Object.getOwnPropertyDescriptor(p,n);if(typeof d?.value==='function')out[n]=Function.prototype.toString.call(d.value);
+  }
+  return out;
+};
+window.auditAreas=()=>g.areas.filter(a=>a?.enabled).map(a=>({id:a.id,sea:!!a.sea,owner:a.country?.id??null,neighbors:[...(a.neighbors||[])],construction:a.construction?.id??a.construction?.type??(typeof a.construction==='string'?a.construction:null),armies:a.armies.map(u=>({uid:u.uid,type:u.type,hp:u.hp}))}));
+window.initTest=async seed=>{
+  await WC2_XML.ready;await WC2_XML.loadStage('conquest_5');
+  const {geometry}=await WC2OriginalMap.get();
+  const s=WC2_SCENARIOS.stages.conquest_5;
+  let n=seed>>>0;Math.random=()=>{n=(Math.imul(1664525,n)+1013904223)>>>0;return n/4294967296;};
+  window.WC2_PROFILE={level:WC2_SCENARIOS.commanders[s.countries.find(c=>c.id==='am').commander]?.rank??8,warMedal:[0,0,0,0,0,0]};
+  g=new WC2Core.Game('conquest_5','am',geometry,WC2_SCENARIOS,WC2_ENABLE);
+  g.flightHeights=new Float32Array(await (await fetch('wc2-world3d/height_world_units_f32.raw')).arrayBuffer());g.player.taxRate=Number(s.countries.find(c=>c.id==='am').taxfactor);
+  // Test-only coalition end rule. Country elimination uses the native function.
+  // A defeated observer must not end the war while its coalition survives.
+  const nativeCheck=g.checkResult.bind(g);
+  g.checkResult=function(){
+    if(this.ended)return this.result;
+    this.collectNativeDefeatedCountries();
+    const side=k=>this.countries.filter(c=>(c.entryAlliance||c.alliance)===k);
+    const a=side('a').every(c=>this.isConquested(c));
+    const b=side('b').every(c=>this.isConquested(c));
+    if(!a&&!b)return null;
+    this._testCoalitionWinner=a&&b?'draw':a?'b':'a';
+    if((a&&!b&&!this.isConquested(this.player))||(b&&!a)){
+      const r=nativeCheck();if(r)return r;
+    }
+    this.ended=true;this.aiClearStrategyOnTerminal();
+    this.result={win:this._testCoalitionWinner==='b',round:this.round,mode:'conquest',testCoalitionOnly:true};
+    return this.result;
+  };
+  const original=g.aiResidualOccupationAction;
+  g.aiResidualOccupationAction=function(...args){const a=original.apply(this,args);if(a)cleanupSet.add(a);return a;};
+  for(const c of g.countries){const row=s.countries.find(x=>x.id===c.id);if(c.taxRate!==Number(row.taxfactor))throw Error('AI tax rate mismatch '+c.id);}
+  return stats();
+};
+function stats(){
+  const p={};for(const c of g.countries)p[c.id]={land:0,sea:0,units:0,hp:0,money:c.money,industry:c.industry,alliance:c.alliance,defeated:c.defeated,taxRate:c.taxRate,tech:c.tech,techTurn:c.techTurn,income:c.defeated?{money:0,industry:0}:g.income(c)};
+  for(const a of g.areas)if(a.enabled&&a.country){const x=p[a.country.id];x[a.sea?'sea':'land']++;x.units+=a.armies.length;for(const u of a.armies)x.hp+=u.hp;}
+  const sums={a:0,b:0};for(const x of Object.values(p))if(x.alliance in sums)sums[x.alliance]+=x.land;
+  const residual={};for(const side of ['a','b'])if(sums[side]<=5){residual[side]=g.areas.filter(a=>a.enabled&&!a.sea&&a.country?.alliance===side).map(a=>({id:a.id??a.index??g.areas.indexOf(a),country:a.country.id,units:a.armies.length,construction:a.construction?.id??a.construction?.type??(typeof a.construction==='string'?a.construction:null)}));}
+  const economic={a:{money:0,industry:0,total:0},b:{money:0,industry:0,total:0}};
+  for(const c of Object.values(p)){const e=economic[c.alliance];if(e){e.money+=c.income.money;e.industry+=c.income.industry;e.total+=c.income.money+c.income.industry;}}
+  return {round:g.round,ended:g.ended,result:g.result,sums,countries:p,actions,residual,economic,cleanupActions:cleanupActions.slice(),germany:p.de,coalitionWinner:g._testCoalitionWinner??null,enabled:g.enabled.size,stall:[...(g._aiStallHistory||[])].map(([id,x])=>({id,quiet:x.quiet,stalled:x.stalled,rotated:x.rotated.size,vacated:x.vacated.size}))};
+}
+window.step=()=>{
+  trace={};const it=g.animatedTurnActions(!g.player.defeated);let x=it.next();
+  while(!x.done){const a=x.value;let ok=true;if(a.kind==='countryBegin'){const c=g.currentCountry;const planner=WC2StrategyPlanner;g._aiStaticTopology ||=planner.topology(g);g.setStrategicPlan(planner.compute(g._aiStaticTopology,planner.snapshot(g,c)),c);}else if(a.kind!=='countryEnd'){const before=traceBefore(a);ok=g.executeAiAction(a).ok;traceAfter(a,before,ok);if(ok){actions[a.country]=(actions[a.country]||0)+1;if(cleanupSet.has(a))cleanupActions.push({round:g.round,country:a.country,kind:a.kind,from:a.from,to:a.to,target:a.target,card:a.card,uid:a.uid});}}x=it.next(ok);}
+  return {...stats(),audit:{actions:trace,deployment:deployment()}};
+};
+</script>
