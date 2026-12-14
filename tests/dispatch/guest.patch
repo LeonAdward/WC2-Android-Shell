@@ -1,0 +1,656 @@
+--- assets/Code/gamecore.js
++++ assets/Code/gamecore.js
+@@ -140,8 +140,8 @@
+   c.warMedal=Array.from({length:6},(_,i)=>clamp(Math.trunc(num(profile.warMedal?.[i])),0,3));
+   c.airforceMedalLevel=c.warMedal[1];
+   if(!recalculateCommanders)return;
+-  for(const area of this.areas)if(area?.enabled&&area.country===c)for(const u of area.armies){
+-   if(!(u.cards&8))continue;
++  for(const area of this.areas)if(area?.enabled)for(const u of area.armies){
++   if(this.unitCountry(area,u)!==c||!(u.cards&8))continue;
+    const oldMax=Math.max(1,Math.trunc(num(u.maxHp,1)));
+    const baseHp=Math.max(1,num(u.baseHp,this.armyDef(u.type,c)?.hp||oldMax));
+    const newMax=Math.max(1,Math.floor(baseHp*(100+Math.max(ABIL[clamp(Math.trunc(num(u.level)),0,4)].hp,CMD(rank).hp))/100));
+@@ -181,6 +181,7 @@
+  canDropInfantry(c,a){
+   if(!c||!a?.enabled||a.sea||this.aircraftOnly(a)||this.isOccupationBlocked(c,a))return false;
+   if(a.country===c)return this.stackSlotsUsed(a)<4;
++  if(a.country?.alliance===c.alliance)return false;
+   if(a.armies.length)return false;
+   return this.isAwaitingEntry(c)?!a.country:
+    !c.ai||Boolean(a.country&&a.country.alliance!==c.alliance);
+@@ -204,6 +205,36 @@
+   if(!needsSort)return false;
+   const ground=a.armies.filter(u=>!plane(u)),air=a.armies.filter(plane);
+   a.armies.splice(0,a.armies.length,...ground,...air);return true;
++ }
++ // Land ownership is authoritative for income, facilities and occupation.
++ // Only guests carry an override. Legacy units inherit their tile's country.
++ unitCountry(a,u){
++  return u?.ownerId!=null?this.countryById[u.ownerId]:a?.country;
++ }
++ canCommand(a,u){
++  return !!(a?.enabled&&u&&this.currentCountry&&!this.currentCountry.defeated&&
++   this.unitCountry(a,u)===this.currentCountry);
++ }
++ alliedLand(c,a){
++  return !!(a?.enabled&&!a.sea&&c&&a.country&&a.country!==c&&
++   !c.defeated&&!a.country.defeated&&['a','b','c'].includes(c.alliance)&&a.country.alliance===c.alliance);
++ }
++ settleGarrisons(c){
++  let changed=false;
++  for(const id of this.enabled){
++   const a=this.areas[id];
++   if(a.armies.some(u=>u.ownerId===c.id)){
++    a.armies=a.armies.filter(u=>u.ownerId!==c.id);changed=true;
++   }
++   if(a.country!==c||a.sea)continue;
++   // An eliminated host cannot continue owning a mixed garrison.
++   const ally=a.armies.find(u=>u.ownerId);
++   if(!ally)continue;
++   a.country=this.unitCountry(a,ally);
++   for(const u of a.armies)if(u.ownerId===a.country.id)delete u.ownerId;
++   changed=true;
++  }
++  return changed;
+  }
+  own(a){return !!(a&&a.country&&a.country.id===this.currentCountry.id);}
+  friendly(a,b){return a&&b&&a.country&&b.country&&a.country.id===b.country.id;}
+@@ -238,8 +269,9 @@
+   // Capture can call this frequently. Stop as soon as a qualifying area is
+   // found, without materializing a second array of all owned provinces.
+   const armyDefeat=c.defeatType==='army';
+-  for(const a of this.areas)if(a?.enabled&&a.country===c){
+-   if(armyDefeat?a.armies.length>0:!a.sea)return false;
++  for(const id of this.enabled){
++   const a=this.areas[id];
++   if(armyDefeat?a.armies.some(u=>this.unitCountry(a,u)===c):a.country===c&&!a.sea)return false;
+   }
+   return true;
+  }
+@@ -262,6 +294,7 @@
+   if(this.airbase(a)!==previous)this._aiAirThreatCache=null;
+  }
+  captureCountry(loser,winner){if(!loser||loser===winner||this.isAwaitingEntry(winner)||loser.alliance==='n'||loser.alliance==='d'||!this.isConquested(loser))return false;
++  this.settleGarrisons(loser);
+   for(const a of this.areas)if(a.enabled&&a.country===loser){a.armies=[];a.country=a.sea?null:winner;}
+   // An entire defeated nation's territory may transfer in one action.
+   // Force the per-turn AI owned-area index to reconcile on that rare event.
+@@ -275,6 +308,7 @@
+   for(const c of this.countries){
+    if(c.defeated||c.alliance==='n'||c.alliance==='d'||!this.isConquested(c))continue;
+    c.defeated=true;
++   if(this.settleGarrisons(c)){this.aiNoteOwnershipChange(true);this.refreshAllEncirclement();}
+    this.defeatedNotices.push({id:c.id,name:c.name,alliance:c.alliance,
+     commander:c.commander,commanderLevel:c.commanderLevel,ai:c===this.player?0:c.ai});
+   }
+@@ -328,7 +362,7 @@
+   if(!a.sea&&NAVY.has(u.type))return false;
+   if(a.sea&&u.type==='transportplane')return false;
+   if(a.sea&&u.type!=='fighter'&&u.type!=='bomber'&&!NAVY.has(u.type)&&!(u.cards&4))return false;
+-  const overruns=!plane(u)&&this.canOverrunAircraft(from?.country||this.currentCountry,a);
++  const overruns=!plane(u)&&this.canOverrunAircraft(this.unitCountry(from,u)||this.currentCountry,a);
+   return (overruns?0:this.stackSlotsUsed(a))+this.movingSlotCost(from,a,u)<=4;
+  }
+  cityLevel(a){return a.construction==='city'?a.level:0;}
+@@ -350,9 +384,12 @@
+   if(collect){let inc=this.income(c);c.money=clamp(c.money+inc.money,0,99999);c.industry=clamp(c.industry+inc.industry,0,99999);}
+   let activeAreas=0;
+   const livingMissions=this._aiUnitMissions?.size&&c.ai?new Set():null;
+-  for(const a of this.areas)if(a.enabled&&a.country&&a.country.id===c.id){
++  for(const id of this.enabled){
++   const a=this.areas[id];
+    let active=false;
+-   for(const u of a.armies){const def=this.armyDef(u.type,c);
++   for(const u of a.armies){
++    if(this.unitCountry(a,u)!==c)continue;
++    const def=this.armyDef(u.type,c);
+     if(livingMissions)livingMissions.add(u.uid);
+     u.movement=a.sea&&!NAVY.has(u.type)&&!plane(u)?Math.min(1,def.move):def.move;
+     u.active=true;if(u.movement>0)active=true;
+@@ -378,14 +415,16 @@
+  endCountry(){const c=this.currentCountry;if(!c.commanderAlive&&c.commanderTurn>0)c.commanderTurn--;
+   for(let i=0;i<c.cardRound.length;i++)if(c.cardRound[i]>0)c.cardRound[i]--;
+   for(let i=0;i<c.cardTimes.length;i++){const card=this.getCard(i,c);if(card&&num(card.maxTimes)>0&&num(card.round)>0&&c.cardTimes[i]>=num(card.maxTimes))c.cardTimes[i]=0;}
+-  for(const a of this.areas)if(a.enabled&&a.country&&a.country.id===c.id){
+-   const supplied=a.installation==='supplydepot'&&this.canHostSupplyDepot(a);
++  for(const id of this.enabled){
++   const a=this.areas[id];
++   const supplied=a.country===c&&a.installation==='supplydepot'&&this.canHostSupplyDepot(a);
+    for(const u of a.armies){
+-    if(u.hp<u.maxHp&&(u.movement>0||supplied))
++    if(this.unitCountry(a,u)!==c)continue;
++    if(a.country===c&&u.hp<u.maxHp&&(u.movement>0||supplied))
+      u.hp=Math.min(u.maxHp,u.hp+this.facilityHealing(a,u));
+    let regen=ABIL[u.level].regen;if(u.cards&8)regen=Math.max(regen,CMD(c.commanderLevel).regen);
+    u.hp=Math.min(u.maxHp,u.hp+regen);u.movement=0;u.active=false;if(u.moraleUpTurn>0&&!--u.moraleUpTurn)u.morale=0;}
+-   this.sortAircraftToRear(a);
++   if(a.country===c)this.sortAircraftToRear(a);
+   }
+  }
+  nextTurn(){if(this.ended)return;this.aiNativeInitAiStats();this.endCountry();let i=this.currentIndex,tries=0;
+@@ -966,7 +1005,7 @@
+     const b=this.areas[id];let estimate=0;
+     for(const u of b.armies){
+      if(!this.aiGroundGarrison(u))continue;
+-     const def=this.armyDef(u.type,b.country);if(!def?.move)continue;
++     const def=this.armyDef(u.type,this.unitCountry(b,u));if(!def?.move)continue;
+      // Estimate fire on this tile if the approaching stack commits.
+      const attack=this.dice(u)*((def.min+def.max)/2+this.combatBuff(b,u).atk);
+      estimate+=Math.max(0,attack);groundThreat.add(id);
+@@ -1877,7 +1916,7 @@
+    const top=area.armies[0];if(!top)continue;
+    let best=-1,strength=top.hp;
+    for(let j=1;j<area.armies.length;j++){
+-    const u=area.armies[j];if(u.active&&u.hp>strength){best=j;strength=u.hp;}
++    const u=area.armies[j];if(u.active&&this.canCommand(area,u)&&u.hp>strength){best=j;strength=u.hp;}
+    }
+    if(best<0)continue;
+    const n=area.armies.length;
+@@ -2378,7 +2417,7 @@
+   const units=new Map();
+   for(const area of this.areas)if(area?.enabled&&area.country){
+    for(const unit of area.armies)if(typeof unit.uid==='string')
+-    units.set(unit.uid,{unit,country:area.country});
++    units.set(unit.uid,{unit,country:this.unitCountry(area,unit)});
+   }
+   const result=[];
+   for(const [uid,mission] of this._aiUnitMissions){
+@@ -2397,7 +2436,7 @@
+   const units=new Map();
+   for(const a of this.areas)if(a?.enabled&&a.country){
+    for(const u of a.armies)if(typeof u.uid==='string'&&u.hp>0)
+-    units.set(u.uid,{unit:u,country:a.country});
++    units.set(u.uid,{unit:u,country:this.unitCountry(a,u)});
+   }
+   for(const entry of records.slice(0,12000)){
+    if(!entry||typeof entry.uid!=='string'||entry.uid.length>160||
+@@ -2492,9 +2531,9 @@
+    let actualHp=0,actualPower=0,fireHp=0,shockHp=0,occupationHp=0,readyFireHp=0;
+    const actualOwner=a.country?this.countries.indexOf(a.country):-1;
+    for(const u of a.armies){const hp=Math.max(0,u.hp||0);actualHp+=hp;
+-    const strength=Math.round(hp*this.aiUnitRelativeStrength(u.type,a.country));
++    const strength=Math.round(hp*this.aiUnitRelativeStrength(u.type,this.unitCountry(a,u)));
+     actualPower+=strength;
+-    if(actualOwner===countryIndex){switch(this.aiCombinedArmsRole(u)){
++    if(this.unitCountry(a,u)===c){switch(this.aiCombinedArmsRole(u)){
+      case 0:fireHp+=strength;if(u.active&&u.movement>0)readyFireHp+=strength;break;
+      case 1:shockHp+=strength;break;
+      case 2:occupationHp+=strength;break;
+@@ -3547,7 +3586,7 @@
+    // Keep rear-to-front priority among units with actions remaining.
+    if(!a?.enabled||a.country!==c||!a.armies.length||!this.aiNativeAreaIsActive(a))continue;
+    let armyIndex=-1;
+-   for(let i=0;i<a.armies.length;i++)if(a.armies[i]?.active&&a.armies[i].movement>0)armyIndex=i;
++   for(let i=0;i<a.armies.length;i++)if(a.armies[i]?.active&&a.armies[i].movement>0&&this.canCommand(a,a.armies[i]))armyIndex=i;
+    if(armyIndex<0)continue;
+    // For exposed enemy airports, examine this small stack's actual legal
+    // land moves before ordinary rear-to-front ordering. Never abandon a
+@@ -3570,7 +3609,7 @@
+     if(occupation)return occupation;
+    }
+    const order=[armyIndex];
+-   if(deferHolds&&!a.sea)for(let i=armyIndex-1;i>=0;i--)if(a.armies[i]?.active&&a.armies[i].movement>0)order.push(i);
++   if(deferHolds&&!a.sea)for(let i=armyIndex-1;i>=0;i--)if(a.armies[i]?.active&&a.armies[i].movement>0&&this.canCommand(a,a.armies[i]))order.push(i);
+    for(const actorIndex of order){
+    armyIndex=actorIndex;
+    const u=a.armies[armyIndex],targets=this.reachable(a.id,armyIndex),candidates=[];
+@@ -3582,7 +3621,9 @@
+     if(!Number.isFinite(score))return;
+     if(visited.has(`${u.uid}:${a.id}:${kind}:${id}`))return;
+     const to=this.areas[id];
+-    if(kind==='move'&&!this.aiResidualMoveAllowed(c,a,to,u))return;
++    // Entry onto allied land is scheduled only by aiTransit, which
++    // verifies a path to a real front and leaves control with the owner.
++    if(kind==='move'&&(this.alliedLand(c,to)||!this.aiResidualMoveAllowed(c,a,to,u)))return;
+     if(!this.aiPreservesGarrison(c,a,u,kind,to,combat))return;
+     const relief=kind==='move'?this.aiLocalRelief(c,a,u,to):0;
+     if(kind==='move'&&to.country===c&&this.aiRecentReturn(u,to)&&
+@@ -3775,6 +3816,101 @@
+   const last=this._aiDispatchHistory?.get(u);
+   return last&&last.from===to.id&&this.round-last.round<=1;
+  }
++ // Borrowed land is not a source of income, recruitment, or control.
++ // Plan from live alliance borders using directed land edges. Rescan once
++ // per country turn; actual capacity and commands are checked at each hop.
++ *aiTransit(c,visited){
++  if(!['a','b','c'].includes(c.alliance)||!this.countries.some(k=>k!==c&&!k.defeated&&k.alliance===c.alliance))return;
++  const land=a=>a?.enabled&&!a.sea&&(a.country===c||this.alliedLand(c,a));
++  const enemy=id=>!this.areas[id]?.sea&&this.aiPersistentEnemyGoal(c,id);
++  const ready=u=>u.active&&u.movement>0&&this.aiGroundGarrison(u);
++  const room=b=>land(b)&&this.stackSlotsUsed(b)<4&&
++   (b.country===c||b.armies.filter(u=>u.ownerId!=null).length<2);
++  const guests=[],borders=[],front=[],home=[];
++  for(const id of this.enabled){
++   const a=this.areas[id];if(!land(a))continue;
++   if(a.neighbors.some(enemy))front.push(id);
++   if(a.country===c){
++    home.push(id);
++    if(a.armies.some(ready)&&a.neighbors.some(i=>this.alliedLand(c,this.areas[i])))borders.push(a);
++   }else for(const u of a.armies)if(u.ownerId===c.id&&ready(u))guests.push({a,u});
++  }
++  if(!guests.length&&!borders.length)return;
++  let incoming=this._aiThreatReverse;
++  if(!incoming){
++   incoming=Array.from({length:this.areas.length},()=>[]);
++   for(const id of this.enabled)for(const j of this.areas[id].neighbors)incoming[j]?.push(id);
++  }
++  const field=sources=>{
++   const queue=sources.slice(),dist=new Int32Array(this.areas.length);dist.fill(-1);
++   for(const id of queue)dist[id]=0;
++   for(let i=0;i<queue.length;i++){
++    const id=queue[i];if(!room(this.areas[id]))continue;
++    for(const k of incoming[id])if(dist[k]<0&&land(this.areas[k])){
++     dist[k]=dist[id]+1;queue.push(k);
++    }
++   }
++   return dist;
++  };
++  const depth=field(front);
++  let fallback;
++  const advance=function*(a,u){
++   const seen=new Set([a.id]);
++   while(!this.ended&&ready(u)&&this.canCommand(a,u)){
++    const index=a.armies.indexOf(u);if(index<0)return;
++    const guest=a.country!==c,legal=this.reachable(a.id,index);
++    let kind='move',to=-1,best=-Infinity;
++    if(guest){
++     for(const id of legal.move)if(enemy(id)&&!visited.has(`${u.uid}:${a.id}:move:${id}`)){
++      const value=this.aiAreaStrategicScore(this.areas[id],c);
++      if(value>best){best=value;to=id;}
++     }
++     if(to<0)for(const id of legal.attack){
++      if(visited.has(`${u.uid}:${a.id}:attack:${id}`))continue;
++      const b=this.areas[id],v=this.attackableDefender(b);
++      if(!v)continue;
++      const score=this.aiNativeAttackScore(a,b,c,u,v,this.estimateCombat(a,u,b,v));
++      if(score>best&&score>0){kind='attack';to=id;best=score;}
++     }
++    }
++    if(to<0){
++     const returning=guest&&depth[a.id]<0;
++     const dist=returning?(fallback||=field(home)):depth;
++     if(dist[a.id]<=0)return;
++     for(const id of legal.move){
++      const b=this.areas[id];
++      if(!room(b)||seen.has(id)||dist[id]<0||dist[id]>=dist[a.id]||
++        visited.has(`${u.uid}:${a.id}:move:${id}`)||
++        !this.aiResidualMoveAllowed(c,a,b,u)||(!returning&&this.aiRecentReturn(u,b)))continue;
++      // Prefer an equally short home corridor over borrowing allied slots.
++      const score=(b.country===c?10:0)-this.stackSlotsUsed(b);
++      if(score>best){best=score;to=id;}
++     }
++     if(to<0||!guest&&this.areas[to].country===c)return;
++     if(!guest&&!this.aiPreservesGarrison(c,a,u,'move',this.areas[to]))return;
++    }
++    const ok=yield {kind,country:c.id,from:a.id,to,armyIndex:index,uid:u.uid,transit:true};
++    if(!ok||kind==='attack')return;
++    a=this.areas[to];seen.add(to);
++    if(a.country===c)return;
++   }
++  }.bind(this);
++  // Let existing guests move first, freeing capacity before new arrivals.
++  guests.sort((x,y)=>depth[x.a.id]-depth[y.a.id]);
++  for(const {a,u} of guests)yield* advance(a,u);
++  for(const a of borders){
++   if(this.ended||c.defeated)return;
++   if(a.country!==c||depth[a.id]<=0||a.neighbors.some(enemy))continue;
++   const troops=a.armies.filter(u=>this.canCommand(a,u)&&ready(u)&&this.aiNativeArmyRatio(u)>=.5);
++   if(!troops.length||a.construction!=='none'&&a.armies.filter(v=>this.aiGroundGarrison(v)).length<=1)continue;
++   const u=troops.sort((x,y)=>y.hp-x.hp)[0];
++   yield* advance(a,u);
++  }
++ }
++ *aiDeployment(c,ids,visited){
++  yield* this.aiDispatch(c,ids,visited);
++  if(!this.ended)yield* this.aiTransit(c,visited);
++ }
+  *aiActionSteps(c,{delegatedPlayer=false}={}){
+   // Trusteeship uses every ordinary AI decision (recruitment, cards,
+   // promotions, movement and attacks) on the player's remaining turn.
+@@ -3815,7 +3951,7 @@
+   };
+   rebuildCountryAreas();let ownershipVersion=this._aiBulkOwnershipVersion||0;
+   this.aiRefreshSavingsPlan(c,countryAreaIds);
+-  const dispatch=this.aiDispatch(c,countryAreaIds.slice(),visited);let dispatchDone=false,dispatchOK=false;
++  const dispatch=this.aiDeployment(c,countryAreaIds.slice(),visited);let dispatchDone=false,dispatchOK=false;
+   const includeCountryArea=id=>{
+    if(!Number.isInteger(id)||id<0||id>=this.areas.length)return;
+    const a=this.areas[id];if(!a?.enabled||a.country!==c)return;
+@@ -3902,7 +4038,7 @@
+    if(next.kind==='move'||next.kind==='attack'||next.kind==='hold'){
+     visited.add(`${next.uid}:${next.from}:${next.kind}:${next.to}`);
+     if(!ok){const source=this.areas[next.from];const actor=source?.armies.find(u=>u.uid===next.uid);
+-     if(actor){actor.movement=0;actor.active=false;}
++     if(actor&&this.canCommand(source,actor)){actor.movement=0;actor.active=false;}
+     }
+    }
+    if(ok)actions++;
+@@ -3916,7 +4052,7 @@
+  }
+  aiHold(areaId,armyIndex){
+   // Native 0x10020: selected army is marked as having no further actions.
+-  const a=this.areas[areaId];if(!this.own(a)||!Number.isInteger(armyIndex))return false;
++  const a=this.areas[areaId];if(!Number.isInteger(armyIndex)||!this.canCommand(a,a?.armies[armyIndex]))return false;
+   // The fallback same-area MOVE_NODE consumes an active unit even when
+   // it was selected from the rear with movement already at zero.
+   const u=a.armies[armyIndex];if(!u||!u.active)return false;
+@@ -4033,7 +4169,7 @@
+    default:return {ok:false,reason:'unsupported-command'};
+   }
+  }
+- promote(id,index){const a=this.areas[id];if(!a||!this.own(a)||index<0||index>=a.armies.length)return false;
++ promote(id,index){const a=this.areas[id];if(!Number.isInteger(index)||!this.canCommand(a,a?.armies[index]))return false;
+   if(index===0)return true;const unit=a.armies.splice(index,1)[0];a.armies.unshift(unit);return true;
+  }
+  carrierCandidateIds(x,y,radius){
+@@ -4141,7 +4277,7 @@
+    radius+this._aiFlightAnchorPadding)).sort((x,y)=>x-y);
+  }
+  reachable(id,armyIndex=0){const a=this.areas[id],move=new Set(),attack=new Set();
+-  if(!this.own(a)||!Number.isInteger(armyIndex)||armyIndex<0||armyIndex>=a.armies.length)return {move,attack};
++  if(!Number.isInteger(armyIndex)||!this.canCommand(a,a?.armies[armyIndex]))return {move,attack};
+   const unit=a.armies[armyIndex];if(!unit||unit.movement<=0)return {move,attack};
+   if(unit.type==='transportplane'){
+    const drop=new Set();
+@@ -4174,9 +4310,11 @@
+   }
+   // CScene::CheckMoveable only permits adjacent areas; movement value is
+   // consumed per move, not a multi-hex teleport range.
+-  for(const v of a.neighbors){const b=this.areas[v];if(!b||this.isOccupationBlocked(a.country,b)||!this.canContain(b,unit,a))continue;
+-   if(a.country!==b.country&&b.armies.length>0&&!this.canOverrunAircraft(a.country,b))continue;
+-   if(a.country.ai&&b.country&&b.country!==a.country&&b.country.alliance===a.country.alliance&&!b.sea)continue;
++  const actor=this.unitCountry(a,unit);
++  for(const v of a.neighbors){const b=this.areas[v];if(!b||this.isOccupationBlocked(actor,b)||!this.canContain(b,unit,a))continue;
++   if(actor!==b.country&&!b.sea&&b.country?.alliance===actor.alliance){
++    if(!this.alliedLand(actor,b)||!this.aiGroundGarrison(unit))continue;
++   }else if(actor!==b.country&&b.armies.length>0&&!this.canOverrunAircraft(actor,b))continue;
+    move.add(v);
+   }
+   if(!unit.active||unit.type==='aircraftcarrier')return {move,attack};
+@@ -4187,8 +4325,8 @@
+   const candidateIds=Array.from(possible).sort((x,y)=>x-y);
+   for(const candidateId of candidateIds){
+    const b=this.areas[candidateId];
+-   if(!b||!b.enabled||!this.attackableDefender(b)||!b.country||b.country.alliance===a.country.alliance||
+-      this.isAiNeutralTarget(a.country,b))continue;
++   if(!b||!b.enabled||!this.attackableDefender(b)||!b.country||b.country.alliance===actor.alliance||
++      this.isAiNeutralTarget(actor,b))continue;
+    if(unit.type==='submarine'&&!b.sea)continue;
+    if(rocket&&!this.rocketCanReach(a,b))continue;
+    attack.add(b.id);
+@@ -4196,15 +4334,16 @@
+   return {move,attack};
+  }
+  move(from,to,armyIndex=0){const a=this.areas[from],b=this.areas[to];
+-  if(!this.own(a)||!b||!b.enabled||!Number.isInteger(armyIndex)||armyIndex<0||armyIndex>=a.armies.length)return false;
++  if(!b?.enabled||!Number.isInteger(armyIndex)||!this.canCommand(a,a?.armies[armyIndex]))return false;
+   // Match the route rule at execution time, including newly occupied seas.
+-  if(this.isOccupationBlocked(a.country,b))return false;
++  const actor=this.currentCountry;
++  if(this.isOccupationBlocked(actor,b))return false;
+   const u=a.armies[armyIndex];if(!u||!this.reachable(from,armyIndex).move.has(to))return false;
+   // CArea::SetMoveInArmy sets horizontal facing from the source and
+   // destination army positions. This survives JSON snapshot automatically.
+   if(a.army[0]>b.army[0])u.direction=-1;
+   else if(a.army[0]<b.army[0])u.direction=1;
+-  if(!plane(u)&&this.canOverrunAircraft(a.country,b))this.loseAircraft(b,()=>true);
++  if(!plane(u)&&this.canOverrunAircraft(actor,b))this.loseAircraft(b,()=>true);
+   if(plane(u)){const deck=b.sea&&this.freeDeck(b);if(deck)u.carrierUid=deck.uid;else delete u.carrierUid;}
+   const cargo=u.type==='aircraftcarrier'?a.armies.filter(v=>v.carrierUid===u.uid):[];
+   a.armies.splice(armyIndex,1);b.armies.unshift(u);u.movement=b.sea&&!plane(u)&&u.type!=='submarine'?0:Math.max(0,u.movement-1);
+@@ -4224,9 +4363,13 @@
+   }
+   for(const v of cargo){a.armies.splice(a.armies.indexOf(v),1);b.armies.push(v);}
+   if(a.sea||b.sea)this.aiNoteSeaOccupancyChange();
+-  if(b.country!==a.country){const loser=b.country;b.country=a.country;
+-   this.aiNoteOwnershipChange();this.captureCountry(loser,a.country);this.checkResult();}
+-  this.refreshEncirclement([from,to]);this.log(`${a.country.id}: ${u.type} ${from} → ${to}`);return true;
++  if(this.alliedLand(actor,b))u.ownerId=actor.id;
++  else{
++   if(u.ownerId!=null)delete u.ownerId;
++   if(b.country!==actor){const loser=b.country;b.country=actor;
++    this.aiNoteOwnershipChange();this.captureCountry(loser,actor);this.checkResult();}
++  }
++  this.refreshEncirclement([from,to]);this.log(`${actor.id}: ${u.type} ${from} → ${to}`);return true;
+  }
+  upgrade(u,knownArea=null){
+   // Native CArmy::Upgrade / ResetMaxStrength: exactly one rank per Ace Forces
+@@ -4235,7 +4378,7 @@
+   if(level>=4)return false;
+   const next=level+1,oldMax=Math.max(1,Math.trunc(Number(u.maxHp)||1));
+   const area=knownArea||this.areas.find(a=>a?.armies?.includes(u));
+-  const country=area?.country||this.currentCountry;
++  const country=this.unitCountry(area,u)||this.currentCountry;
+   const baseHp=Math.max(1,Number(u.baseHp)||Number(this.armyDef(u.type,country)?.hp)||oldMax);
+   u.baseHp=baseHp;
+   const owner=(u.cards&8)?country:null;
+@@ -4249,7 +4392,7 @@
+  }
+  gainExp(u,n,knownArea=null){u.exp+=Math.max(0,num(n));if(u.level>=4)return;const thresholds=[90,150,200,300];if(u.exp>=Math.floor(thresholds[u.level]*u.maxHp/100)){u.exp-=thresholds[u.level];this.upgrade(u,knownArea);}}
+  dice(u){const n=Math.floor(u.hp*100/u.maxHp);return n<=5?1:n<15?2:n<25?3:n<50?4:5;}
+- combatBuff(a,u){let ability=ABIL[u.level];if(u.cards&8){const cmd=CMD(a.country.commanderLevel);ability={a:Math.max(ability.a,cmd.a),d:Math.max(ability.d,cmd.d)};}
++ combatBuff(a,u){let ability=ABIL[u.level];if(u.cards&8){const cmd=CMD(this.unitCountry(a,u).commanderLevel);ability={a:Math.max(ability.a,cmd.a),d:Math.max(ability.d,cmd.d)};}
+   let d=(a.installation==='fort'||a.installation==='entrenchment'||a.kind==='capital'?1:0)+((u.cards&2)?1:0)+ability.d;
+   let atk=((u.cards&1)?1:0)+(u.morale===2?1:u.morale===1?-1:0)+ability.a;return {atk,d};}
+  maybeAwardMedal(damage,targetArea,forCountry,rng=Math.random){
+@@ -4317,13 +4460,14 @@
+  estimateCombat(a,u,b,v){
+   const zero={damageToTarget:0,damageToAttacker:0,targetKillProbability:0,attackerKillProbability:0};
+   if(!u?.hp||!v?.hp||plane(v)||(u.type==='submarine'&&!b.sea))return zero;
++  const attackingCountry=this.unitCountry(a,u),defendingCountry=this.unitCountry(b,v);
+   if(plane(u)){
+-   const air=this.armyDef(u.type,a.country);if(!air)return zero;
++   const air=this.armyDef(u.type,attackingCountry);if(!air)return zero;
+    const faces=Math.max(1,Math.floor(air.max-air.min+1));
+    let actual=0,killed=0;
+    const defenders=u.type==='bomber'?b.armies:[v];
+    for(let i=0;i<faces;i++){
+-    const roll=air.min+i+(a.country.airforceMedalLevel>0?1:0);
++    const roll=air.min+i+(attackingCountry.airforceMedalLevel>0?1:0);
+     const raw=this.airDamageForRoll(b,roll);
+     for(let j=0;j<defenders.length;j++){
+      const target=defenders[j],hit=Math.min(target.hp,raw+Math.trunc(-raw*j/5));
+@@ -4333,7 +4477,7 @@
+    }
+    const survivalChance=(faces-killed)/faces;
+    const defenderDef=survivalChance&&this.canCounterattack(u,v,b)
+-    ?this.armyDef(v.type,b.country):null;
++    ?this.armyDef(v.type,defendingCountry):null;
+    let counter=0,attackerKilled=0;
+    if(defenderDef){
+     const rolls=this.combatRollDistribution(defenderDef,this.dice(v),this.combatBuff(b,v).atk);
+@@ -4347,7 +4491,7 @@
+     damageToAttacker:survivalChance*counter,
+     attackerKillProbability:Math.min(1,survivalChance*attackerKilled)};
+   }
+-  const attackerDef=this.armyDef(u.type,a.country),defenderDef=this.armyDef(v.type,b.country);
++  const attackerDef=this.armyDef(u.type,attackingCountry),defenderDef=this.armyDef(v.type,defendingCountry);
+   if(!attackerDef||!defenderDef)return zero;
+   const attackRolls=this.combatRollDistribution(attackerDef,this.dice(u),this.combatBuff(a,u).atk);
+   const defenseRolls=this.combatRollDistribution(defenderDef,this.dice(v),this.combatBuff(b,v).atk);
+@@ -4391,10 +4535,11 @@
+  }
+  attack(from,to,rng=Math.random,armyIndex=0){
+   const a=this.areas[from],b=this.areas[to];
+-  if(!this.own(a)||!b||!Number.isInteger(armyIndex)||armyIndex<0||armyIndex>=a.armies.length)return null;
+-  if(this.isAiNeutralTarget(a.country,b))return null;
++  if(!a||!b||!Number.isInteger(armyIndex)||armyIndex<0||armyIndex>=a.armies.length)return null;
+   const u=a.armies[armyIndex],v=this.attackableDefender(b);
+-  if(!u||!v||!this.reachable(from,armyIndex).attack.has(to))return null;
++  if(!u||!v||!this.canCommand(a,u))return null;
++  const attackingCountry=this.unitCountry(a,u);
++  if(this.isAiNeutralTarget(attackingCountry,b)||!this.reachable(from,armyIndex).attack.has(to))return null;
+   const oldU=u.hp,oldV=v.hp,
+    seaSourceCount=a.sea?a.armies.length:-1,
+    seaTargetCount=b.sea?b.armies.length:-1;
+@@ -4404,21 +4549,21 @@
+   };
+   // Occupation can replace b.country during this same attack. A defending
+   // unit's counterattack medal still belongs to its PRE-COMBAT country.
+-  const defendingCountry=b.country;
++  const defendingCountry=this.unitCountry(b,v);
+   if(plane(u)){
+    // Use the pre-strike combat stats, as for a normal exchange.
+-   const defenderDef=this.canCounterattack(u,v,b)?this.armyDef(v.type,b.country):null;
++   const defenderDef=this.canCounterattack(u,v,b)?this.armyDef(v.type,defendingCountry):null;
+    const counter=defenderDef
+     ?this.counterDamage(a,u,v,this.roll(defenderDef,this.dice(v),this.combatBuff(b,v).atk,rng)):0;
+-   const result=this.applyAirDamage(a.country,b,u.type==='fighter'?10:11,rng);if(!result)return null;
++   const result=this.applyAirDamage(attackingCountry,b,u.type==='fighter'?10:11,rng);if(!result)return null;
+    const actualCounter=v.hp>0?counter:0;
+    u.hp=Math.max(0,u.hp-actualCounter);
+    if(u.hp===0){const idx=a.armies.indexOf(u);if(idx>=0)a.armies.splice(idx,1);this.unitKilled(a,u);}
+    updateSeaCache();
+    if(!b.armies.length)this.refreshEncirclement([to]);
+    if(u.hp>0){u.movement--;u.active=u.movement>0;}
+-   this.maybeAwardMedal(result.damage,b,a.country,rng);this.checkResult();
+-   this.log(`${a.country.id} ${u.type} ${from} 空袭 ${to}：-${result.damage}`);
++   this.maybeAwardMedal(result.damage,b,attackingCountry,rng);this.checkResult();
++   this.log(`${attackingCountry.id} ${u.type} ${from} 空袭 ${to}：-${result.damage}`);
+    return {damageToTarget:result.damage,damageToAttacker:actualCounter,
+     firstCounterDamage:actualCounter,attackerHp:oldU,defenderHp:oldV,
+     targetKilled:v.hp<=0,attackerKilled:u.hp<=0,airstrike:true,airCounterHit:actualCounter>0};
+@@ -4431,15 +4576,15 @@
+    // The installation may be destroyed below when the defending stack is
+    // wiped out; its protection/contact penalty still applied to that hit.
+    const defendingInstallation=b.installation;
+-   const defenderRoll=this.roll(this.armyDef(v.type,b.country),this.dice(v),this.combatBuff(b,v).atk,rng);
+-   const attackerRoll=this.roll(this.armyDef(u.type,a.country),this.dice(u),this.combatBuff(a,u).atk,rng);
++   const defenderRoll=this.roll(this.armyDef(v.type,defendingCountry),this.dice(v),this.combatBuff(b,v).atk,rng);
++   const attackerRoll=this.roll(this.armyDef(u.type,attackingCountry),this.dice(u),this.combatBuff(a,u).atk,rng);
+    const {damage,counter}=this.combatExchange(a,u,b,v,attackerRoll,defenderRoll,volley);
+    // Both dice rolls occur even when the second attacking volley does zero damage.
+    const shellsReduced=u.type==='battleship'&&Math.floor(rng()*100)<=29;
+    if(shellsReduced)this.reduceConstruction(b);
+    v.hp=Math.max(0,v.hp-damage);if(!v.hp)remove(b,v);
+    u.hp=Math.max(0,u.hp-counter);if(!u.hp)remove(a,u);
+-   if(v.hp<=0&&u.hp>0&&a.sea===b.sea&&!['artillery','rocket'].includes(u.type)&&this.canOverrunAircraft(a.country,b))this.loseAircraft(b,()=>true);
++   if(v.hp<=0&&u.hp>0&&a.sea===b.sea&&!['artillery','rocket'].includes(u.type)&&this.canOverrunAircraft(attackingCountry,b))this.loseAircraft(b,()=>true);
+    const targetClear=v.hp<=0&&b.armies.length===0;
+    if(v.hp>0)this.gainExp(v,counter,b);
+    if(targetClear){if(!shellsReduced)this.reduceConstruction(b);if(Math.floor(rng()*100)<=49)b.installation='none';}
+@@ -4464,16 +4609,17 @@
+     if(targetClear){
+      if(!['artillery','rocket'].includes(u.type)&&a.sea===b.sea){
+       const loser=b.country,index=a.armies.indexOf(u);if(index>=0)a.armies.splice(index,1);
+-      b.armies.unshift(u);b.country=a.country;this.aiNoteOwnershipChange();
++      // A guest leaving its host captures for the moving unit's country.
++      b.armies.unshift(u);b.country=attackingCountry;delete u.ownerId;this.aiNoteOwnershipChange();
+       if(a.army[0]!==b.army[0])u.direction=a.army[0]>b.army[0]?-1:1;
+       // OccupyArea does not charge another movement point.
+-      this.captureCountry(loser,a.country);
++      this.captureCountry(loser,attackingCountry);
+      }
+      if(Math.floor(rng()*100)<=29){u.morale=2;u.moraleUpTurn=2;}
+     }
+    }
+    // Each ApplyResult awards medals before a possible second attack.
+-   this.maybeAwardMedal(damage,b,a.country,rng);
++   this.maybeAwardMedal(damage,b,attackingCountry,rng);
+    this.maybeAwardMedal(counter,a,defendingCountry,rng);
+    damageToTarget+=damage;damageToAttacker+=counter;
+    if(volley){secondAttackDamage=counter;fortCounterTriggered=true;}
+@@ -4482,7 +4628,7 @@
+   }
+   updateSeaCache();
+   this.refreshEncirclement([from,to]);this.checkResult();
+-  this.log(`${a.country?.id||'?'} ${u.type} ${from} 攻击 ${v.type} ${to}：-${damageToTarget} / 反击-${damageToAttacker}`);
++  this.log(`${attackingCountry.id} ${u.type} ${from} 攻击 ${v.type} ${to}：-${damageToTarget} / 反击-${damageToAttacker}`);
+   return {damageToTarget,damageToAttacker,firstCounterDamage,secondAttackDamage,
+     fortCounterTriggered,attackerHp:oldU,defenderHp:oldV,
+     targetKilled:v.hp<=0,attackerKilled:u.hp<=0};
+@@ -4540,8 +4686,8 @@
+   if(this.airportCanReach(airport,a.army,this.airportRange(c)))
+    dist=Math.min(dist,Math.hypot(a.army[0]-airport[0],a.army[1]-airport[1]));
+   }return dist;}
+- unitKilled(a,u){if(u.type==='transportplane'&&u.cargo){this.unitKilled(a,u.cargo);u.cargo.hp=0;u.cargo=null;delete u.cargoIndex;}if(u.type==='aircraftcarrier')this.loseAircraft(a,v=>v.carrierUid===u.uid);if(u.cards&8&&a.country){
+-  const c=a.country;
++ unitKilled(a,u){if(u.type==='transportplane'&&u.cargo){this.unitKilled(a,u.cargo);u.cargo.hp=0;u.cargo=null;delete u.cargoIndex;}if(u.type==='aircraftcarrier')this.loseAircraft(a,v=>v.carrierUid===u.uid);if(u.cards&8){
++  const c=this.unitCountry(a,u);if(!c)return;
+   c.commanderAlive=false;
+   const level=clamp(Math.trunc(num(c.commanderLevel)),0,14);
+   c.commanderTurn=c===this.player?(level>=10?2:level>=5?3:4):5;
+@@ -4579,7 +4725,7 @@
+   if(id>=10&&id<=12)return a.country===c&&this.airbase(a)&&this.canContain(a,{type:ARMY_IDS[id]});
+   if(card.type==='airforce'){
+    // Air cards share the same neutral protection as regular combat.
+-   if(this.isAiNeutralTarget(c,a)||(c.ai&&a.country?.alliance===c.alliance))return false;
++   if(this.isAiNeutralTarget(c,a)||a.country?.alliance===c.alliance)return false;
+    if(!this.hasAirport(c))return false;
+    const d=this.airDistance(a,c),range=this.airportRange(c);
+    if(d<=0||d>=range)return false;
+@@ -4614,13 +4760,14 @@
+     if(a.country!==c||armyIndex>=a.armies.length)return false;
+     if(id>=22&&id<=24&&armyIndex!==0)return false;
+     const u=a.armies[id===25?armyIndex:0];
++    if(!this.canCommand(a,u))return false;
+     const bit=id===22?4:id===23?1:id===24?2:8;
+     // Native CCountry::CheckCardTargetArea (0x1cdf84) and
+     // CheckCardTargetArmy (0x1cdc00) both require non-sea terrain for
+     // transport (22), even if its foreground unit has a land-army type.
+     return (u.cards&bit)===0&&(id!==22||(!a.sea&&!NAVY.has(u.type)));
+    }
+-   if(id===27)return a.country===c&&a.armies.length>0&&a.armies[0].level<4;
++   if(id===27)return a.country===c&&a.armies.length>0&&this.canCommand(a,a.armies[0])&&a.armies[0].level<4;
+   }
+   // Unknown card categories are rejected without applying side effects.
+   return false;
+@@ -4691,9 +4838,9 @@
+  transportInfantryCandidates(areaId,transportUid){
+   const a=this.areas[areaId];if(!a||!this.own(a)||a.sea)return [];
+   const carrier=a.armies.find(u=>u.uid===transportUid&&u.type==='transportplane');
+-  if(!carrier||carrier.cargo)return [];
++  if(!carrier||carrier.cargo||!this.canCommand(a,carrier))return [];
+   return a.armies.filter(u=>u!==carrier&&u.type==='infantry'&&u.uid&&
+-   !u.carrierUid&&!u.cargo);
++   !u.carrierUid&&!u.cargo&&this.canCommand(a,u));
+  }
+  loadTransportInfantry(areaId,transportUid,infantryUid){
+   const a=this.areas[areaId];if(!a||!this.own(a)||a.sea)return false;
+@@ -4712,7 +4859,8 @@
+   const index=a?.armies.findIndex(v=>v.type==='transportplane'&&v.uid===transportUid);
+   if(index==null||index<0)return false;
+   const carrier=a.armies[index],infantry=carrier.cargo;
+-  if(!infantry||infantry.uid!==cargoUid||!this.canDropInfantry(a.country,b)||
++  if(!this.own(a)||!this.canCommand(a,carrier)||!infantry||!this.canCommand(a,infantry)||
++     infantry.uid!==cargoUid||!this.canDropInfantry(a.country,b)||
+      !this.reachable(from,index).drop?.has(to))return false;
+   carrier.cargo=null;delete carrier.cargoIndex;
+   carrier.movement--;carrier.active=carrier.movement>0;
+@@ -4727,7 +4875,7 @@
+  unloadTransportInfantry(areaId,transportUid){
+   const a=this.areas[areaId];if(!a||!this.own(a)||a.sea)return false;
+   const carrier=a.armies.find(u=>u.uid===transportUid&&u.type==='transportplane');
+-  if(!carrier||!carrier.cargo)return false;
++  if(!carrier||!carrier.cargo||!this.canCommand(a,carrier)||!this.canCommand(a,carrier.cargo))return false;
+   const infantry=carrier.cargo;
+   if(infantry.type!=='infantry'||!infantry.uid||a.armies.some(u=>u.uid===infantry.uid)||
+    this.stackSlotsUsed(a)>4)return false;
+@@ -4847,6 +4995,11 @@
+   game.aiRestoreUnitMissions(save.aiUnitMissions);
+   for(const area of game.areas){
+    const counts=new Map();
++   for(const unit of area.armies)if(unit.ownerId!=null){
++    const c=game.unitCountry(area,unit);
++    if(!c||!game.alliedLand(c,area)||!game.aiGroundGarrison(unit)||game.stackSlotsUsed(area)>4)
++     throw Error('存档盟军借道记录无效：'+area.id);
++   }
+    for(const unit of area.armies)if(unit.carrierUid){
+     const n=(counts.get(unit.carrierUid)||0)+1;
+     if(n>CARRIER_AIRCRAFT_CAPACITY)throw Error('旧存档航母超载（每艘限两架）：'+area.id);
+--- assets/Code/ai_strategy_planner.js
++++ assets/Code/ai_strategy_planner.js
+@@ -118,10 +118,10 @@
+     // Actual life remains separate from effective national combat power.
+     // Generic nations retain exactly 1.0x; no speculative future strength.
+     const factor=typeof game.aiUnitRelativeStrength==='function'?
+-     game.aiUnitRelativeStrength(u.type,a.country):1;
++     game.aiUnitRelativeStrength(u.type,game.unitCountry?.(a,u)??a.country):1;
+     const effective=Math.max(0,Math.round(current*factor));
+     force+=effective;if(u.active&&u.movement>0)readyForce+=effective;
+-    if(owner[i]===currentIndex){switch(unitRole(u.type)){
++    if((game.unitCountry?.(a,u)??a.country)===country){switch(unitRole(u.type)){
+      case 0:areaFireHp[i]+=effective;
+       if(u.active&&u.movement>0)areaReadyFireHp[i]+=effective;break;
+      case 1:areaShockHp[i]+=effective;break;

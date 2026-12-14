@@ -102,7 +102,11 @@ window.initTest=async seed=>{
 };
 function stats(){
   const p={};for(const c of g.countries)p[c.id]={land:0,sea:0,units:0,hp:0,money:c.money,industry:c.industry,alliance:c.alliance,defeated:c.defeated,taxRate:c.taxRate,tech:c.tech,techTurn:c.techTurn,income:c.defeated?{money:0,industry:0}:g.income(c)};
-  for(const a of g.areas)if(a.enabled&&a.country){const x=p[a.country.id];x[a.sea?'sea':'land']++;x.units+=a.armies.length;for(const u of a.armies)x.hp+=u.hp;}
+  for(const a of g.areas)if(a.enabled&&a.country){const x=p[a.country.id];x[a.sea?'sea':'land']++;for(const u of a.armies){
+   const c=g.unitCountry(a,u);
+   if(!c||u.ownerId&&!g.alliedLand(c,a)||g.stackSlotsUsed(a)>4)throw Error('invalid garrison '+a.id);
+   p[c.id].units++;p[c.id].hp+=u.hp;
+  }}
   const sums={a:0,b:0};for(const x of Object.values(p))if(x.alliance in sums)sums[x.alliance]+=x.land;
   const residual={};for(const side of ['a','b'])if(sums[side]<=5){residual[side]=g.areas.filter(a=>a.enabled&&!a.sea&&a.country?.alliance===side).map(a=>({id:a.id??a.index??g.areas.indexOf(a),country:a.country.id,units:a.armies.length,construction:a.construction?.id??a.construction?.type??(typeof a.construction==='string'?a.construction:null)}));}
   const economic={a:{money:0,industry:0,total:0},b:{money:0,industry:0,total:0}};
@@ -111,7 +115,21 @@ function stats(){
 }
 window.moves={};window.step=()=>{
   trace={};const it=g.animatedTurnActions(!g.player.defeated);let x=it.next();
-  while(!x.done){const a=x.value;let ok=true;if(a.kind==='countryBegin'){const c=g.currentCountry;const planner=WC2StrategyPlanner;g._aiStaticTopology ||=planner.topology(g);g.setStrategicPlan(planner.compute(g._aiStaticTopology,planner.snapshot(g,c)),c);}else if(a.kind!=='countryEnd'){const before=traceBefore(a);ok=g.executeAiAction(a).ok;traceAfter(a,before,ok);
+  while(!x.done){const a=x.value;let ok=true;if(a.kind==='countryBegin'){const c=g.currentCountry;const planner=WC2StrategyPlanner;g._aiStaticTopology ||=planner.topology(g);g.setStrategicPlan(planner.compute(g._aiStaticTopology,planner.snapshot(g,c)),c);}else if(a.kind!=='countryEnd'){const before=traceBefore(a);const src=g.areas[a.from],actor=src?.armies?.[a.armyIndex];
+    if(['move','attack','hold'].includes(a.kind)&&!g.canCommand(src,actor))throw Error('foreign order '+a.from);
+    ok=g.executeAiAction(a).ok;traceAfter(a,before,ok);
+    if(a.transit&&!ok)throw Error('transit rejected '+a.uid);
+    if(ok&&a.kind==='move'&&!before.to.sea&&before.to.owner!==a.country&&before.to.alliance===g.currentCountry.alliance){
+     const b=g.areas[a.to];
+     if(b.country.id!==before.to.owner||!b.armies.includes(actor)||actor.ownerId!==a.country)throw Error('guest conversion');
+     moves.visit=(moves.visit||0)+1;
+     if(before.to.units)moves.mixed=(moves.mixed||0)+1;
+    }
+    if(ok&&a.transit&&a.kind==='attack')moves.abroadAttack=(moves.abroadAttack||0)+1;
+    if(ok&&a.transit&&before.from.owner!==a.country&&g.areas[a.to]?.country===g.currentCountry&&before.to.owner!==a.country){
+     if(actor.ownerId)throw Error('incorrect capture');
+     moves.abroadCapture=(moves.abroadCapture||0)+1;
+    }
     if(a.dispatch){
      if(!ok||g.stackSlotsUsed(g.areas[a.to])>4||before.to.owner!==a.country||before.from.owner!==a.country)throw Error('illegal dispatch');
      moves[a.dispatch]=(moves[a.dispatch]||0)+1;
