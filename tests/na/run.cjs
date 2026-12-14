@@ -11,7 +11,10 @@ for(;;){
 const {round,coalitionWinner,sums,countries,economic}=s;
 console.log(seed,round,coalitionWinner,sums.a,sums.b);
 fs.appendFileSync('rounds.jsonl',JSON.stringify({seed,round,coalitionWinner,sums,countries,economic})+'\n');
-if(s.ended||round>=300)break;
+if(s.ended||round>=300){
+ console.log('FINAL',seed,round,coalitionWinner||'open',sums.a,sums.b,JSON.stringify(await page.evaluate(()=>moves)));
+ break;
+}
 s=await page.evaluate(()=>{const {audit,...v}=step();return v});
 }
 }finally{await browser.close()}

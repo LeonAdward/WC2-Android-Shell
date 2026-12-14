@@ -109,9 +109,13 @@ function stats(){
   for(const c of Object.values(p)){const e=economic[c.alliance];if(e){e.money+=c.income.money;e.industry+=c.income.industry;e.total+=c.income.money+c.income.industry;}}
   return {round:g.round,ended:g.ended,result:g.result,sums,countries:p,actions,residual,economic,cleanupActions:cleanupActions.slice(),germany:p.de,coalitionWinner:g._testCoalitionWinner??null,enabled:g.enabled.size,stall:[...(g._aiStallHistory||[])].map(([id,x])=>({id,quiet:x.quiet,stalled:x.stalled,rotated:x.rotated.size,vacated:x.vacated.size}))};
 }
-window.step=()=>{
+window.moves={};window.step=()=>{
   trace={};const it=g.animatedTurnActions(!g.player.defeated);let x=it.next();
-  while(!x.done){const a=x.value;let ok=true;if(a.kind==='countryBegin'){const c=g.currentCountry;const planner=WC2StrategyPlanner;g._aiStaticTopology ||=planner.topology(g);g.setStrategicPlan(planner.compute(g._aiStaticTopology,planner.snapshot(g,c)),c);}else if(a.kind!=='countryEnd'){const before=traceBefore(a);ok=g.executeAiAction(a).ok;traceAfter(a,before,ok);if(ok){actions[a.country]=(actions[a.country]||0)+1;if(cleanupSet.has(a))cleanupActions.push({round:g.round,country:a.country,kind:a.kind,from:a.from,to:a.to,target:a.target,card:a.card,uid:a.uid});}}x=it.next(ok);}
+  while(!x.done){const a=x.value;let ok=true;if(a.kind==='countryBegin'){const c=g.currentCountry;const planner=WC2StrategyPlanner;g._aiStaticTopology ||=planner.topology(g);g.setStrategicPlan(planner.compute(g._aiStaticTopology,planner.snapshot(g,c)),c);}else if(a.kind!=='countryEnd'){const before=traceBefore(a);ok=g.executeAiAction(a).ok;traceAfter(a,before,ok);
+    if(a.dispatch){
+     if(!ok||g.stackSlotsUsed(g.areas[a.to])>4||before.to.owner!==a.country||before.from.owner!==a.country)throw Error('illegal dispatch');
+     moves[a.dispatch]=(moves[a.dispatch]||0)+1;
+    }if(ok){actions[a.country]=(actions[a.country]||0)+1;if(cleanupSet.has(a))cleanupActions.push({round:g.round,country:a.country,kind:a.kind,from:a.from,to:a.to,target:a.target,card:a.card,uid:a.uid});}}x=it.next(ok);}
   return {...stats(),audit:{actions:trace,deployment:deployment()}};
 };
 </script>

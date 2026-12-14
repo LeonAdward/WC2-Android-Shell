@@ -11,6 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        stage: [3, 2, 1]
         seed: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30]
     steps:
       - uses: actions/checkout@v4
@@ -21,6 +22,8 @@ jobs:
           unzip -q game.apk 'assets/Code/*' 'assets/wc2/*' 'assets/wc2-world3d/height_world_units_f32.raw'
           unzip -qo tests/na/map.zip
           sha256sum -c tests/na/files.sha256
+          python3 tests/dispatch/apply.py ${{ matrix.stage }}
+          sha256sum assets/Code/gamecore.js
       - env:
           SEED: ${{ matrix.seed }}
         run: |
@@ -30,5 +33,5 @@ jobs:
           node tests/na/run.cjs
       - uses: actions/upload-artifact@v4
         with:
-          name: seed-${{ matrix.seed }}
+          name: ai-${{ matrix.stage }}-seed-${{ matrix.seed }}
           path: rounds.jsonl
