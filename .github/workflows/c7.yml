@@ -1,0 +1,62 @@
+name: C7 V1.5 all AI
+on:
+  push:
+    branches: [wc2-test-c7-v15]
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Locate exact V1.5 APK and verify inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh api --paginate repos/$GITHUB_REPOSITORY/releases --jq '.[].assets[] | select(.name=="WC2_C7_V15.apk") | .id' | head -1)
+          if [ -z "$id" ]; then echo "::error::Missing WC2_C7_V15.apk release attachment"; exit 1; fi
+          gh api -H "Accept: application/octet-stream" repos/$GITHUB_REPOSITORY/releases/assets/$id > game.apk
+          echo 'da8c7c3c95c59e5a7a610fc09f0f8067fc0a10f5c279126eb9af08d25b246026  game.apk' | sha256sum -c -
+          unzip -q game.apk 'assets/Code/*' 'assets/wc2/expanded/*' 'assets/wc2/*.xml' 'assets/wc2-world3d/height_world_units_f32.raw'
+          echo 'fb515bc3d0f77ee5aec8b76c3c7ccfec4fd55652906b9a2e32b2932b072852e9  assets/Code/gamecore.js' | sha256sum -c -
+          echo 'd9aeceb12e8a2e945eb1df563f325847482190af55791724832104ee22d94dc7  assets/wc2/expanded/conquest_7.bin' | sha256sum -c -
+          zip -q WC2_C7_V15_Scenario.zip assets/wc2/expanded/conquest_7.xml
+          mkdir -p assets/stage
+          cp assets/wc2/expanded/conquest_7.xml assets/stage/
+          zip -q WC2_C7_V15_Editor.zip assets/stage/conquest_7.xml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Scenario-patches
+          path: WC2_C7_V15_*.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: C7-runtime
+          path: assets/
+          retention-days: 1
+  play:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: C7-runtime
+          path: assets
+      - env:
+          SEED: ${{ matrix.seed }}
+        run: |
+          npm install playwright-core@1.56.1
+          cp tests/c7/page.html assets/balance-test.html
+          python3 -m http.server 8388 --bind 127.0.0.1 --directory assets >server.log 2>&1 &
+          sleep 1
+          node tests/c7/run.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: C7-seed-${{ matrix.seed }}
+          path: rounds.jsonl
