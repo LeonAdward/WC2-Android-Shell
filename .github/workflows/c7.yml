@@ -1,4 +1,4 @@
-name: C7 uploaded V1.5 - 30 seeds
+name: C7 V1.6 western starting reserves - 30 seeds
 on:
   push:
     branches: [wc2-test-c7-v15]
@@ -23,6 +23,20 @@ jobs:
           done
           echo '3d9925ba34305081b0caae07d69907298a7d0b64a3d9219305f73d3dad6cfdfc  game.apk' | sha256sum -c -
           unzip -q game.apk 'assets/Code/gamecore.js' 'assets/Code/ai_strategy_planner.js' 'assets/wc2/expanded/*' 'assets/wc2/*def.xml' 'assets/wc2-world3d/height_world_units_f32.raw'
+          python3 - <<'PY'
+          from pathlib import Path
+          import re,hashlib,zipfile
+          p=Path('assets/wc2/expanded/conquest_7.xml')
+          data=p.read_bytes()
+          assert hashlib.sha256(data).hexdigest()=='0f72a409ea3cdcc263c4780b3520afbc89bdca444fa1a62b496f503dda3ede9e'
+          for ident,m,i in [('am',475,265),('gb',285,155),('fr',200,115)]:
+              for key,value in [('money',m),('industry',i)]:
+                  data,n=re.subn(rb'(<country id="'+ident.encode()+rb'"[^>]* '+key.encode()+rb'=")\d+',lambda a:a[1]+str(value).encode(),data)
+                  assert n==1
+          p.write_bytes(data)
+          print(hashlib.sha256(data).hexdigest())
+          PY
+          echo 'f8348d812ffb450084b8acdc7b6780b7c95e1ce1db2dcb448ab5523c39e92461  assets/wc2/expanded/conquest_7.xml' | sha256sum -c -
           sha256sum assets/Code/*.js assets/wc2/expanded/conquest_7.*
       - name: Load scenario and run all AI with original rates
         env:
