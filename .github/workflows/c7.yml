@@ -1,4 +1,4 @@
-name: C7 V1.7 western frontline - 30 seeds
+name: C7 V1.8 eastern frontline - 30 seeds
 on:
   push:
     branches: [wc2-test-c7-v15]
@@ -43,10 +43,16 @@ jobs:
                   new=block.replace(f'<army type="{unit}" level="1" cards="0"/>'.encode(),b'')
               assert new!=block and b'<army ' in new
               data=data.replace(block,new)
+          assert hashlib.sha256(data).hexdigest()=='ad6a1c9f8e5e131f39e89a114adb6ff1301e01ea750cc011e20add15851f4dc8'
+          for tile,owner,unit in [(3089,'pl','artillery'),(3352,'hu','panzer'),(3536,'yu','artillery')]:
+              block=re.search(f'<area id="{tile}" [^>]+country="{owner}">.*?</area>'.encode(),data)[0]
+              new=block.replace(f'<army type="{unit}" level="1" cards="0"/>'.encode(),b'')
+              assert new!=block and new.count(b'<army ')==1
+              data=data.replace(block,new)
           p.write_bytes(data)
           print(hashlib.sha256(data).hexdigest())
           PY
-          echo 'ad6a1c9f8e5e131f39e89a114adb6ff1301e01ea750cc011e20add15851f4dc8  assets/wc2/expanded/conquest_7.xml' | sha256sum -c -
+          echo '4d8cf85d697423eb69403d3755297a64c485eb83323aa4e54df3a3d44eaeecf2  assets/wc2/expanded/conquest_7.xml' | sha256sum -c -
           sha256sum assets/Code/*.js assets/wc2/expanded/conquest_7.*
       - name: Load scenario and run all AI with original rates
         env:
@@ -80,7 +86,7 @@ jobs:
           for(;;){
           let stats=Object.fromEntries(g.countries.map(c=>[c.id,[0,0,0]]))
           for(let a of g.areas)if(a.enabled&&a.country){let s=stats[a.country.id];if(!a.sea)s[0]++;if(a.construction==='city')s[1]++;for(let u of a.armies)stats[g.unitCountry(a,u).id][2]++}
-          if(g.round===1&&(g.enabled.size!==983||Object.values(stats).reduce((x,y)=>x+y[2],0)!==265))throw Error(JSON.stringify(stats))
+          if(g.round===1&&(g.enabled.size!==983||Object.values(stats).reduce((x,y)=>x+y[2],0)!==262))throw Error(JSON.stringify(stats))
           if(g.round===120||g.round%25===0||g.ended)console.log(seed,g.round,g.result?.winner||"open");fs.appendFileSync(seed+'.log',JSON.stringify([seed,g.round,g.result?.winner||'',stats])+'\n')
           if(g.ended||g.round>=301)break
           let it=g.animatedTurnActions(!g.player.defeated),x=it.next(),r=g.round
