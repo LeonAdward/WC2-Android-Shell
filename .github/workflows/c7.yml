@@ -1,62 +1,74 @@
-name: C7 V1.5 all AI
+name: C7 uploaded V1.5 - 30 seeds
 on:
   push:
     branches: [wc2-test-c7-v15]
 permissions:
   contents: read
 jobs:
-  prepare:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Locate exact V1.5 APK and verify inputs
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          id=$(gh api --paginate repos/$GITHUB_REPOSITORY/releases --jq '.[].assets[] | select(.name=="WC2_C7_V15.apk") | .id' | head -1)
-          if [ -z "$id" ]; then echo "::error::Missing WC2_C7_V15.apk release attachment"; exit 1; fi
-          gh api -H "Accept: application/octet-stream" repos/$GITHUB_REPOSITORY/releases/assets/$id > game.apk
-          echo 'da8c7c3c95c59e5a7a610fc09f0f8067fc0a10f5c279126eb9af08d25b246026  game.apk' | sha256sum -c -
-          unzip -q game.apk 'assets/Code/*' 'assets/wc2/expanded/*' 'assets/wc2/*.xml' 'assets/wc2-world3d/height_world_units_f32.raw'
-          echo 'fb515bc3d0f77ee5aec8b76c3c7ccfec4fd55652906b9a2e32b2932b072852e9  assets/Code/gamecore.js' | sha256sum -c -
-          echo 'd9aeceb12e8a2e945eb1df563f325847482190af55791724832104ee22d94dc7  assets/wc2/expanded/conquest_7.bin' | sha256sum -c -
-          zip -q WC2_C7_V15_Scenario.zip assets/wc2/expanded/conquest_7.xml
-          mkdir -p assets/stage
-          cp assets/wc2/expanded/conquest_7.xml assets/stage/
-          zip -q WC2_C7_V15_Editor.zip assets/stage/conquest_7.xml
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Scenario-patches
-          path: WC2_C7_V15_*.zip
-      - uses: actions/upload-artifact@v4
-        with:
-          name: C7-runtime
-          path: assets/
-          retention-days: 1
   play:
-    needs: prepare
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
         seed: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: C7-runtime
-          path: assets
-      - env:
+      - name: Read and verify uploaded WC2_Babylon_V1.5.apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for t in 1 2 3; do
+            gh api "repos/$GITHUB_REPOSITORY/releases/assets/882535330" -H 'Accept: application/octet-stream' > game.apk && break
+            sleep 5
+          done
+          echo '3d9925ba34305081b0caae07d69907298a7d0b64a3d9219305f73d3dad6cfdfc  game.apk' | sha256sum -c -
+          unzip -q game.apk 'assets/Code/gamecore.js' 'assets/Code/ai_strategy_planner.js' 'assets/wc2/expanded/*' 'assets/wc2/*def.xml' 'assets/wc2-world3d/height_world_units_f32.raw'
+          sha256sum assets/Code/*.js assets/wc2/expanded/conquest_7.*
+      - name: Load scenario and run all AI with original rates
+        env:
           SEED: ${{ matrix.seed }}
         run: |
-          npm install playwright-core@1.56.1
-          cp tests/c7/page.html assets/balance-test.html
-          python3 -m http.server 8388 --bind 127.0.0.1 --directory assets >server.log 2>&1 &
-          sleep 1
-          node tests/c7/run.cjs
+          python3 - <<'PY'
+          import xml.etree.ElementTree as E,zipfile,struct,json,re,glob
+          path='./assets/wc2/'
+          r=E.parse(path+"expanded/conquest_7.xml")
+          b=open(path+"expanded/conquest_7.bin","rb").read()[4:]
+          def load(n):return E.fromstring(re.sub(r'"(?=[a-zA-Z_][\w:-]*\s*=)','" ',open(path+n+'.xml').read()))
+          def num(t,keys):return {k:float(v) if k in keys and v else v for k,v in t.items()}
+          s=dict(countries=[t.attrib for t in r.iter('country')],areas=[dict(t.attrib,armies=[u.attrib for u in t]) for t in r.iter('area')])
+          d=dict(stages=dict(conquest_7=s),army={c.get('name'):{t.get('type'):t.attrib for t in c.findall('army')} for c in load('armydef').findall('country')},cards={c.get('call') or 'others':{t.get('id'):num(t,'id price industry round tech relatedArmyId maxTimes'.split()) for t in c.findall('card')} for c in load('carddef').findall('country')},commanders={c.get('name'):num(c,set(c.attrib)-{'name','country'}) for c in load('commanderdef').findall('commander')})
+          path+='expanded/'
+          g=json.load(open(path+'map.json'));tax={int(i.get('id')):i for i in load('areatax1').iter('area')}
+          aa=open(path+'area1.bin','rb').read();ad=open(path+'adjion1.bin','rb').read();g['areas']=[]
+          for i in range(len(b)):
+           v=struct.unpack_from('<11i',aa,4+i*44);w=struct.unpack_from('<86i',ad,4+i*344);t=tax[i]
+           g['areas'].append(dict(id=i,rect=v[:4],army=v[4:6],constructionPos=v[6:8],installationPos=v[8:10],sea=bool(v[10]),neighbors=w[1:w[0]+1],kind=t.get('type'),tax=int(t.get('tax')),name=t.get('name','')))
+          json.dump([g,d,dict(conquest_7=[i for i,x in enumerate(b) if x])],open('./input.json','w'))
+          PY
+          cat > run.cjs <<'JS'
+          const path='./assets/',fs=require('fs'),p=require(path+'Code/ai_strategy_planner.js');require(path+'Code/gamecore.js')
+          const [geo,d,e]=require('./input.json'),height=new Float32Array(fs.readFileSync(path+'wc2-world3d/height_world_units_f32.raw').buffer)
+          for(let seed=+process.argv[2];seed===+process.argv[2];seed+=2){
+          let n=seed;Math.random=()=>((n=(Math.imul(1664525,n)+1013904223)>>>0)/4294967296)
+          let g=new WC2Core.Game('conquest_7','ru',geo,d,e);g.flightHeights=height;g.player.taxRate=Number(d.stages.conquest_7.countries.find(x=>x.id===g.player.id).taxfactor);for(const a of g.areas)if(a.enabled&&g.stackSlotsUsed(a)>4)throw Error("stack"); 
+          g.checkResult=function(){if(this.ended)return this.result;this.collectNativeDefeatedCountries();let lost=k=>this.countries.filter(c=>c.alliance===k).every(c=>this.isConquested(c));let a=lost('a'),b=lost('c');if(a||b){this.ended=true;this.aiClearStrategyOnTerminal();return this.result={win:a,winner:a&&b?'draw':a?'c':'a',round:this.round,mode:'conquest'}}}
+          for(let c of g.countries)if(c.taxRate!==+d.stages.conquest_7.countries.find(x=>x.id===c.id).taxfactor)throw Error(c.id)
+          for(;;){
+          let stats=Object.fromEntries(g.countries.map(c=>[c.id,[0,0,0]]))
+          for(let a of g.areas)if(a.enabled&&a.country){let s=stats[a.country.id];if(!a.sea)s[0]++;if(a.construction==='city')s[1]++;for(let u of a.armies)stats[g.unitCountry(a,u).id][2]++}
+          if(g.round===1&&(g.enabled.size!==983||Object.values(stats).reduce((x,y)=>x+y[2],0)!==271))throw Error(JSON.stringify(stats))
+          if(g.round%25===0||g.ended)console.log(seed,g.round,g.result?.winner||"open");fs.appendFileSync(seed+'.log',JSON.stringify([seed,g.round,g.result?.winner||'',stats])+'\n')
+          if(g.ended||g.round>=301)break
+          let it=g.animatedTurnActions(!g.player.defeated),x=it.next(),r=g.round
+          while(!x.done){let a=x.value,ok=true;if(a.kind==='countryBegin'){g._aiStaticTopology ||=p.topology(g);g.setStrategicPlan(p.compute(g._aiStaticTopology,p.snapshot(g,g.currentCountry)),g.currentCountry)}else if(a.kind!=='countryEnd')ok=g.executeAiAction(a).ok;x=it.next(ok)}
+          if(!g.ended&&g.round===r)throw Error('stalled')
+          }
+          }
+          JS
+          node run.cjs "$SEED"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: C7-seed-${{ matrix.seed }}
-          path: rounds.jsonl
+          path: '*.log'
+          if-no-files-found: warn
