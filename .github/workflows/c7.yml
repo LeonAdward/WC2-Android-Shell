@@ -1,4 +1,4 @@
-name: C7 V1.6 western starting reserves - 30 seeds
+name: C7 V1.7 western frontline - 30 seeds
 on:
   push:
     branches: [wc2-test-c7-v15]
@@ -33,10 +33,20 @@ jobs:
               for key,value in [('money',m),('industry',i)]:
                   data,n=re.subn(rb'(<country id="'+ident.encode()+rb'"[^>]* '+key.encode()+rb'=")\d+',lambda a:a[1]+str(value).encode(),data)
                   assert n==1
+          assert hashlib.sha256(data).hexdigest()=='f8348d812ffb450084b8acdc7b6780b7c95e1ce1db2dcb448ab5523c39e92461'
+          for tile,owner,unit in [(2904,'gb','panzer'),(3131,'am','panzer'),(3175,'am','artillery'),(3306,'am','panzer'),(3443,'am','panzer'),(3567,'it','artillery'),(3035,'gb','tank'),(3367,'am','tank')]:
+              match=re.search(f'<area id="{tile}" [^>]+country="{owner}">.*?</area>'.encode(),data)
+              block=match[0]
+              if unit=='tank':
+                  new=block.replace(b'type="tank" level="2"',b'type="tank" level="1"')
+              else:
+                  new=block.replace(f'<army type="{unit}" level="1" cards="0"/>'.encode(),b'')
+              assert new!=block and b'<army ' in new
+              data=data.replace(block,new)
           p.write_bytes(data)
           print(hashlib.sha256(data).hexdigest())
           PY
-          echo 'f8348d812ffb450084b8acdc7b6780b7c95e1ce1db2dcb448ab5523c39e92461  assets/wc2/expanded/conquest_7.xml' | sha256sum -c -
+          echo 'ad6a1c9f8e5e131f39e89a114adb6ff1301e01ea750cc011e20add15851f4dc8  assets/wc2/expanded/conquest_7.xml' | sha256sum -c -
           sha256sum assets/Code/*.js assets/wc2/expanded/conquest_7.*
       - name: Load scenario and run all AI with original rates
         env:
@@ -70,8 +80,8 @@ jobs:
           for(;;){
           let stats=Object.fromEntries(g.countries.map(c=>[c.id,[0,0,0]]))
           for(let a of g.areas)if(a.enabled&&a.country){let s=stats[a.country.id];if(!a.sea)s[0]++;if(a.construction==='city')s[1]++;for(let u of a.armies)stats[g.unitCountry(a,u).id][2]++}
-          if(g.round===1&&(g.enabled.size!==983||Object.values(stats).reduce((x,y)=>x+y[2],0)!==271))throw Error(JSON.stringify(stats))
-          if(g.round%25===0||g.ended)console.log(seed,g.round,g.result?.winner||"open");fs.appendFileSync(seed+'.log',JSON.stringify([seed,g.round,g.result?.winner||'',stats])+'\n')
+          if(g.round===1&&(g.enabled.size!==983||Object.values(stats).reduce((x,y)=>x+y[2],0)!==265))throw Error(JSON.stringify(stats))
+          if(g.round===120||g.round%25===0||g.ended)console.log(seed,g.round,g.result?.winner||"open");fs.appendFileSync(seed+'.log',JSON.stringify([seed,g.round,g.result?.winner||'',stats])+'\n')
           if(g.ended||g.round>=301)break
           let it=g.animatedTurnActions(!g.player.defeated),x=it.next(),r=g.round
           while(!x.done){let a=x.value,ok=true;if(a.kind==='countryBegin'){g._aiStaticTopology ||=p.topology(g);g.setStrategicPlan(p.compute(g._aiStaticTopology,p.snapshot(g,g.currentCountry)),g.currentCountry)}else if(a.kind!=='countryEnd')ok=g.executeAiAction(a).ok;x=it.next(ok)}
