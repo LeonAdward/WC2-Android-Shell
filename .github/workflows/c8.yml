@@ -1,0 +1,77 @@
+name: C8 Black Gold V2 - 30 seeds
+on:
+  push:
+    branches: [wc2-test-c8-blackgold-v2]
+permissions:
+  contents: read
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30]
+    steps:
+      - name: Read and verify uploaded WC2_Babylon_V1.5.apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for t in 1 2 3; do
+            gh api "repos/$GITHUB_REPOSITORY/releases/assets/882535330" -H 'Accept: application/octet-stream' > game.apk && break
+            sleep 5
+          done
+          echo '3d9925ba34305081b0caae07d69907298a7d0b64a3d9219305f73d3dad6cfdfc  game.apk' | sha256sum -c -
+          unzip -q game.apk 'assets/Code/gamecore.js' 'assets/Code/ai_strategy_planner.js' 'assets/wc2/expanded/*' 'assets/wc2/*def.xml' 'assets/wc2-world3d/height_world_units_f32.raw'
+          echo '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' | base64 -d > c8.zip
+          echo 'dd59e4ebf69789c15f4c27e8a21c6ed8d990f79de7166c6a7fe0174da49b4da7  c8.zip' | sha256sum -c -
+          unzip -oq c8.zip
+          sha256sum assets/Code/*.js assets/wc2/expanded/conquest_8.*
+      - name: Load scenario and run all AI with original rates
+        env:
+          SEED: ${{ matrix.seed }}
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as E,zipfile,struct,json,re,glob
+          path='./assets/wc2/'
+          r=E.parse(path+"expanded/conquest_8.xml")
+          b=open(path+"expanded/conquest_8.bin","rb").read()[4:]
+          def load(n):return E.fromstring(re.sub(r'"(?=[a-zA-Z_][\w:-]*\s*=)','" ',open(path+n+'.xml').read()))
+          def num(t,keys):return {k:float(v) if k in keys and v else v for k,v in t.items()}
+          s=dict(countries=[t.attrib for t in r.iter('country')],areas=[dict(t.attrib,armies=[u.attrib for u in t]) for t in r.iter('area')])
+          d=dict(stages=dict(conquest_8=s),army={c.get('name'):{t.get('type'):t.attrib for t in c.findall('army')} for c in load('armydef').findall('country')},cards={c.get('call') or 'others':{t.get('id'):num(t,'id price industry round tech relatedArmyId maxTimes'.split()) for t in c.findall('card')} for c in load('carddef').findall('country')},commanders={c.get('name'):num(c,set(c.attrib)-{'name','country'}) for c in load('commanderdef').findall('commander')})
+          path+='expanded/'
+          g=json.load(open(path+'map.json'));tax={int(i.get('id')):i for i in load('areatax1').iter('area')}
+          aa=open(path+'area1.bin','rb').read();ad=open(path+'adjion1.bin','rb').read();g['areas']=[]
+          for i in range(len(b)):
+           v=struct.unpack_from('<11i',aa,4+i*44);w=struct.unpack_from('<86i',ad,4+i*344);t=tax[i]
+           g['areas'].append(dict(id=i,rect=v[:4],army=v[4:6],constructionPos=v[6:8],installationPos=v[8:10],sea=bool(v[10]),neighbors=w[1:w[0]+1],kind=t.get('type'),tax=int(t.get('tax')),name=t.get('name','')))
+          json.dump([g,d,dict(conquest_8=[i for i,x in enumerate(b) if x])],open('./input.json','w'))
+          PY
+          cat > run.cjs <<'JS'
+          const path='./assets/',fs=require('fs'),p=require(path+'Code/ai_strategy_planner.js');require(path+'Code/gamecore.js')
+          const [geo,d,e]=require('./input.json'),height=new Float32Array(fs.readFileSync(path+'wc2-world3d/height_world_units_f32.raw').buffer)
+          for(let seed=+process.argv[2];seed===+process.argv[2];seed+=2){
+          let n=seed;Math.random=()=>((n=(Math.imul(1664525,n)+1013904223)>>>0)/4294967296)
+          let g=new WC2Core.Game('conquest_8','ru',geo,d,e);g.flightHeights=height;g.player.taxRate=Number(d.stages.conquest_8.countries.find(x=>x.id===g.player.id).taxfactor);for(const a of g.areas)if(a.enabled&&g.stackSlotsUsed(a)>4)throw Error("stack"); 
+          g.checkResult=function(){if(this.ended)return this.result;this.collectNativeDefeatedCountries();let lost=k=>this.countries.filter(c=>c.alliance===k).every(c=>this.isConquested(c));let a=lost('a'),b=lost('c');if(a||b){this.ended=true;this.aiClearStrategyOnTerminal();return this.result={win:a,winner:a&&b?'draw':a?'c':'a',round:this.round,mode:'conquest'}}}
+          for(let c of g.countries)if(c.taxRate!==+d.stages.conquest_8.countries.find(x=>x.id===c.id).taxfactor)throw Error(c.id)
+          for(;;){
+          let stats=Object.fromEntries(g.countries.map(c=>[c.id,[0,0,0]]))
+          for(let a of g.areas)if(a.enabled&&a.country){let s=stats[a.country.id];if(!a.sea)s[0]++;if(a.construction==='city')s[1]++;for(let u of a.armies)stats[g.unitCountry(a,u).id][2]++}
+          if(g.round===1&&(g.enabled.size!==826||Object.values(stats).reduce((x,y)=>x+y[2],0)!==270))throw Error(JSON.stringify(stats))
+          if(g.round===120||g.round%25===0||g.ended)console.log(seed,g.round,g.result?.winner||"open");fs.appendFileSync(seed+'.log',JSON.stringify([seed,g.round,g.result?.winner||'',stats])+'\n')
+          if(g.ended||g.round>=301){console.log("C8FINAL",JSON.stringify([seed,Math.min(g.round,300),g.result?.winner||"open",stats]));break}
+          let it=g.animatedTurnActions(!g.player.defeated),x=it.next(),r=g.round
+          while(!x.done){let a=x.value,ok=true;if(a.kind==='countryBegin'){g._aiStaticTopology ||=p.topology(g);g.setStrategicPlan(p.compute(g._aiStaticTopology,p.snapshot(g,g.currentCountry)),g.currentCountry)}else if(a.kind!=='countryEnd')ok=g.executeAiAction(a).ok;x=it.next(ok)}
+          if(!g.ended&&g.round===r)throw Error('stalled')
+          }
+          }
+          JS
+          node run.cjs "$SEED"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: C8-seed-${{ matrix.seed }}
+          path: '*.log'
+          if-no-files-found: warn
