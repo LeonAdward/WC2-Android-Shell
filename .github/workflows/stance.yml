@@ -1,0 +1,20 @@
+name: Infantry stance comparison
+on:
+  push:
+    branches: [qa/infantry-stance]
+    paths:
+      - '.github/workflows/stance.yml'
+      - 'tests/stance/**'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compare eight infantry rigs and WebGL skinning probes
+        working-directory: tests/stance
+        run: bash probe.sh
