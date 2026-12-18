@@ -43,22 +43,32 @@ try {
   for(let j=0;j<8;j++)gl.uniform4f(uniform('wc2Actor'+j),j+1,0,0,j+1);
   const buffer=gl.createBuffer();
   gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER,buffer);
-  gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER,12,gl.STREAM_READ);
+  const group=inputs.length/8;
+  const results=new Float32Array(3*group);
+  gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER,results.byteLength,gl.STREAM_READ);
   gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,buffer);
-  const result=new Float32Array(3);
   gl.enable(gl.RASTERIZER_DISCARD);
-  for(const {cc,lod,skin,position,expected,dynamic,row} of inputs){
-   gl.vertexAttrib3fv(gl.getAttribLocation(prog,'p'),position);
-   gl.vertexAttrib4fv(gl.getAttribLocation(prog,'wc2Skin'),skin);
-   // Permute active rows in a separate run if expanding to crowds.
-   gl.uniform3f(uniform('origin'),dynamic?row+1:25,0,0);
+  for(let row=0;row<8;row++){
+   const batch=inputs.filter(x=>x.row===row);
+   if(batch.length!==group)throw Error('Incomplete model row');
+   for(const [attribute,key,width] of [['p','position',3],['wc2Skin','skin',4]]){
+    const location=gl.getAttribLocation(prog,attribute);
+    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(batch.flatMap(x=>x[key])),gl.STREAM_DRAW);
+    gl.enableVertexAttribArray(location);
+    gl.vertexAttribPointer(location,width,gl.FLOAT,false,0,0);
+   }
+   gl.uniform3f(uniform('origin'),row+1,0,0);
    gl.beginTransformFeedback(gl.POINTS);
-   gl.drawArrays(gl.POINTS,0,1);
+   gl.drawArrays(gl.POINTS,0,group);
    gl.endTransformFeedback();
-   gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER,0,result);
+   gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER,0,results);
+   for(const [i,{cc,lod,expected}] of batch.entries()){
+   const result=results.subarray(3*i,3*i+3);
    const e=Math.hypot(...expected.map((x,j)=>x-result[j]));
    if(!(e<.0001)||gl.getError()!==gl.NO_ERROR)throw Error(cc+' LOD'+lod+' error '+e);
    worst=Math.max(worst,e);count++;
+   }
   }
  }
  document.body.textContent='PASS '+count+' WebGL2 actual limb vertex samples, maximum CPU/GPU distance '+worst.toExponential(3);
