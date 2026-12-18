@@ -1,0 +1,18 @@
+name: Infantry motion WebGL2
+on:
+  push:
+    branches: [qa/infantry-motion]
+    paths: ['tests/motion/**', '.github/workflows/infantry-motion.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test eight infantry rigs and real skinned limb vertices
+        working-directory: tests/motion
+        run: bash probe.sh
