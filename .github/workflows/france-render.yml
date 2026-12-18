@@ -1,0 +1,26 @@
+name: French infantry WebGL render
+on:
+  push:
+    branches: [qa/fr-infantry-render]
+    paths: ['tests/france/**', '.github/workflows/france-render.yml']
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install overlay and test poses, combat and rendered meshes
+        working-directory: tests/france
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund babylonjs@9.35.0 playwright-core@1.53.2
+          bash run.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: france-render
+          path: tests/france/renders/*.png
+          if-no-files-found: error
+          retention-days: 7
