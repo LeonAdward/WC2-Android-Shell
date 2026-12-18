@@ -5,7 +5,8 @@ cp -r base/assets installed/
 unzip -oq overlay.zip -d installed
 cp views/*.html installed/assets/
 cp node_modules/babylonjs/babylon.js installed/assets/Code/
-sha256sum installed/assets/Code/babylon.js
+echo "e7489b1ba1044cb296b6cad3a5732309cc18fdc6873fd009dc585de34e4388e2  installed/assets/Code/babylon.js" | sha256sum -c -
+python3 mesh.py
 node pose.cjs "$PWD/installed/assets"
 node test.cjs "$PWD/installed/assets"
 export CHROME=$(command -v google-chrome)
