@@ -2,7 +2,7 @@ const {chromium}=require('playwright-core'), assert=require('node:assert/strict'
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  try {
-  for(const [view,lod] of [['fit',0],['fit',1],['drape',0],['rebuild',0],['grasp',0],['tunic',0],['grasp',1],['grasp',2],['grasp',3]]){
+  for(const [view,lod] of [['equip',0],['fit',0],['fit',1],['drape',0],['rebuild',0],['grasp',0],['tunic',0],['grasp',1],['grasp',2],['grasp',3]]){
    const page=await browser.newPage({viewport:lod?{width:660,height:440}:{width:1320,height:880}});
    const errors=[];
    page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});

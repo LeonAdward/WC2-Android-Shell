@@ -1,4 +1,4 @@
-"""Inspect the French upper sleeves, forearm UVs and both hands."""
+"""Inspect the French continuous sleeves, sleeve UVs and both hands."""
 from pathlib import Path
 from collections import Counter
 import json,struct
@@ -6,27 +6,39 @@ root=Path('installed/assets/wc2-static/imported')
 manifest=json.loads((root/'batch_manifest.json').read_bytes())
 model=manifest['models'][manifest['mapping']['infantry']['fr']]
 def check_sleeves(level, positions, weights, uv, faces):
-    for bone in (6, 10):
-        def upper(i):
+    # Weld only texture seams with identical bind position and identical skin.
+    for bone in (6,10):
+        def sleeve(i):
             a,b,c,d=weights[i]
-            return int(a//2)==bone and int(b//2)==bone-1 and c==0 and d==320
-        def lower(i):
-            a,b,c,d=weights[i]
-            return int(a//2)==bone+1 and int(b//2)==bone+2
+            return c==0 and d==320 and (int(a//2),int(b//2)) in {
+                (bone,bone-1),(bone,bone+1),(bone+1,bone+2)}
         edges=Counter()
-        uv_faces=0
+        graph={}
+        bands=Counter()
         for face in faces:
-            if all(upper(i) for i in face):
-                for i,j in zip(face, face[1:]+face[:1]):
-                    edges[tuple(sorted((positions[i], positions[j])))]+=1
-            if all(lower(i) for i in face):
-                (a,b),(c,d),(e,f)=[uv[i] for i in face]
-                twice_area=abs((c-a)*(f-b)-(e-a)*(d-b))*2048*1024
-                assert twice_area>0.002, (level,bone,'collapsed sleeve UV',face)
-                uv_faces+=1
-        assert len(edges)>100 and all(value==2 for value in edges.values()), (level,bone,'open sleeve')
-        assert uv_faces>=80, (level,bone,'missing forearm')
-        print('LOD',level,'arm',bone,'closed upper sleeve and',uv_faces,'valid forearm UV faces')
+            if not all(sleeve(i) for i in face):
+                continue
+            (a,b),(c,d),(e,f)=[uv[i] for i in face]
+            twice_area=abs((c-a)*(f-b)-(e-a)*(d-b))*2048*1024
+            assert twice_area>0.002, (level,bone,'collapsed UV',face)
+            bands[int(weights[face[0]][1]//2)]+=1
+            loop=[(positions[i],weights[i]) for i in face]
+            for i,j in zip(loop,loop[1:]+loop[:1]):
+                assert i!=j
+                edges[i,j]+=1
+                graph.setdefault(i,set()).add(j)
+        assert min(bands[x] for x in [bone-1,bone+1,bone+2])>=10
+        assert all(n==1 and edges[b,a]==1 for (a,b),n in edges.items()),(level,bone,'open edge or winding')
+        seen=set()
+        stack=[next(iter(graph))]
+        while stack:
+            i=stack.pop()
+            if i not in seen:
+                seen.add(i)
+                stack.extend(graph[i]-seen)
+        assert len(seen)==len(graph), (level,bone,'separate sleeve shells')
+        assert len(graph)-len(edges)//2+sum(bands.values())==2
+        print('LOD',level,'arm',bone,'one closed sleeve, faces',sum(bands.values()))
 
 for level,info in enumerate([model,*model['lods'][1:]]):
     buf=(root/info['bin']).read_bytes()
