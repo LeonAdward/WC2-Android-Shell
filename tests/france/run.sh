@@ -9,6 +9,7 @@ echo "e7489b1ba1044cb296b6cad3a5732309cc18fdc6873fd009dc585de34e4388e2  installe
 python3 mesh.py
 node pose.cjs "$PWD/installed/assets"
 node stride.cjs "$PWD/installed/assets"
+node cloth.cjs "$PWD/installed/assets"
 node test.cjs "$PWD/installed/assets"
 export CHROME=$(command -v google-chrome)
 python3 -m http.server 8321 --bind 127.0.0.1 --directory installed/assets &
