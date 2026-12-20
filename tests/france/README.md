@@ -2,11 +2,11 @@
 
 [Download the cumulative overlay](overlay.zip). Use the unpacked WC2 Babylon 7 GUI game assets as the base. Back up the original files and merge the archive at the parent of assets. This is a resource update for a build, not an installer for a signed APK.
 
-The branch workflow installs the archive over the original texture fixtures. It checks the engine hash, mesh topology, pose and damage timing. It then renders the installed WS2B meshes in Chrome with Babylon.js and the game skinning shader. Download france-render from the workflow run to inspect the 51 PNGs. The close-ups deliberately magnify distant levels of detail to expose missing fingers. The two distant levels use the runtime's static palette. This harness does not measure Android frame times.
+The branch workflow installs the archive over the original texture fixtures. It checks the engine hash, mesh topology, pose and damage timing. It then renders the installed WS2B meshes in Chrome with Babylon.js and the game skinning shader. Download france-render from the workflow run to inspect the 52 PNGs. The close-ups deliberately magnify distant levels of detail to expose missing fingers. At distance only idle units use the static palette in these views. This harness does not measure Android frame times.
 
 The rebuild0 sheet shows the new French uniform at rest, running and aiming from two sides. Both coat panels use the original fabric atlas. The front bends with the leading thigh and the rear moves on two auxiliary bones. The French variant also changes helmet scale, shoulder profile, low ready position, running lean and foot roll.
 
-The stride test samples the actual boot vertices at 101 points on flat ground. It applies the running palette to all four meshes offline to check skin weights. Only the two nearest levels animate in the game.
+The stride test samples the actual boot vertices at 101 points on flat ground. It applies the running palette to all four meshes offline to check skin weights. Moving units animate at every tested level.
 
 The drape0 sheet shows six points in the run. The coat panels now open to each side as the soldier accelerates. Their lift follows the corresponding knee. The lower front edges are less tightly bound to the thighs.
 
@@ -22,7 +22,7 @@ The proportion0 sheet shows the French soldier from the front, side and back, th
 
 The de-proportion0, de-drape0 and de-fit0 sheets show the installed German infantry. The German rig shares the French greatcoat gait. Its boots and leg indices follow the same left and right convention. The new geometry includes separate coat tails, trouser legs, an underarm panel, belt and continuous sleeves. The stock is tapered along the original rifle axis. The hand sections are checked against their previous hashes, and the original four mesh size limits are enforced. The shader, damage logic and existing French meshes are unchanged.
 
-The sleeve crossing and coat clearance checks run independently on both rigs. The far levels are rendered with the game's static palette. The movement checks on those levels apply the bone matrices offline.
+The sleeve crossing and coat clearance checks run independently on both rigs. Distant idle units use the static palette. The movement checks on those levels apply the bone matrices offline.
 
 The de-equipment0 sheet shows the field case, canister, straps and belt in motion. The second German pass replaces the original overlapping trouser portions with a continuous section reaching into each boot. Rear knee weights are distributed over a longer span than the kneecap. Each leg is checked separately for self-intersections using 814 samples, including walk and run blends and 160 uphill and downhill samples. These samples do not test all pairings between different items or all terrain. The equipment test rejects collapsed UV triangles on the new kit. Mesh budgets now use the first German pass as the ceiling.
 
@@ -32,4 +32,4 @@ Follow [the infantry anatomy guidance](../../AGENTS.md) for all nations. The ana
 
 British battledress has continuous sleeves, wrist landmarks and a level boot sole. The gb-joints0 sheet uses the British leg order. British boots use the standard gait with up to 0.18 lift, unlike the slower greatcoat stride. Sleeve checks still cover 269 poses per arm. There are no greatcoat panels on the British rig.
 
-The cumulative overlay is installed before rendering all eight entries in the infantry mapping. The proportion sheets cover all four mesh levels per rig. Each sheet has six camera views. LOD0 and LOD1 exercise live running and firing, while LOD2 and LOD3 use the game static palette. Every cell must contain a visible silhouette. British boots additionally reject cross-leg bone influences below the ankle. These WebGL checks do not certify every pose or device.
+The cumulative overlay is installed before rendering all eight entries in the infantry mapping. The proportion sheets cover all four mesh levels per rig. Each sheet has six camera views. Running and firing must upload bone matrices at every mesh level. Idle views require live uploads at LOD0 and LOD1 and static poses at LOD2 and LOD3. Every cell must contain a visible silhouette. British boots additionally reject cross-leg bone influences below the ankle. These WebGL checks do not certify every pose or device.

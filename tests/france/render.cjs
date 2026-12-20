@@ -18,7 +18,14 @@ const {chromium}=require('playwright-core'), assert=require('node:assert/strict'
    const result=await page.evaluate(()=>window.statusSheet);
    assert(!result.error,result.error);assert.deepEqual(errors,[]);
    assert.equal(result.stats.length,6);
-   if(view==='proportion'&&lod<2)assert(result.stats[3].runFrames&&result.stats[4].runFrames&&result.stats[5].actions);
+   if(view==='proportion'){
+    assert(result.stats[3].runFrames&&result.stats[4].runFrames&&result.stats[5].actions);
+    for(const [index,stats] of result.stats.entries()){
+     const active=index>=3||lod<2;
+     assert.equal(stats.actors,Number(active),country+' LOD'+lod+' view '+index);
+     assert.equal(stats.uploads,Number(active));
+    }
+   }
    else if(view==='drape')assert(result.stats.every(s=>s.runFrames));
    else if(lod<2){assert(result.stats[1].runFrames);assert(result.stats[2].actions)}
    const snap=await page.screenshot({path:'renders/'+(country==='fr'?'':country==='*'?'generic-':country+'-')+view+lod+'.png'});
