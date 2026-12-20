@@ -9,6 +9,8 @@ echo "e7489b1ba1044cb296b6cad3a5732309cc18fdc6873fd009dc585de34e4388e2  installe
 node pose.cjs "$PWD/installed/assets"
 node anatomy.cjs "$PWD/installed/assets"
 node stride.cjs "$PWD/installed/assets" '*'
+python3 mesh.py "*"
+node cloth.cjs "$PWD/installed/assets" "*"
 for nation in fr de gb; do
   python3 mesh.py "$nation"
   node stride.cjs "$PWD/installed/assets" "$nation"

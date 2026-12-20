@@ -8,6 +8,7 @@ manifest=json.loads((root/'batch_manifest.json').read_bytes())
 country=sys.argv[1] if len(sys.argv)>1 else 'fr'
 model=manifest['models'][manifest['mapping']['infantry'][country]]
 row,texture_area,parts,budgets={
+    '*':(0,2048*1024,2,[(10865,14087,606096),(5413,5499,292874),(3222,2642,170564),(1421,1291,76008)]),
     'gb':(256,2048*1024,2,[(8609,13839,496320),(3876,5479,218978),(2074,2661,115572),(1090,1385,60684)]),
     'fr':(320,2048*1024,2,[(15297,23238,873740),(6281,10145,362412),
                            (3023,4378,171428),(1492,2076,84128)]),
@@ -21,10 +22,11 @@ german_hands=[
     '2792fe501f4951f605089166af39e0a3e7e7225114ec98a1f7d6ac686c8ce18c',
     '722f964f5c806e4c51d3168164bc2bdc3f46e01cd8140590fec3883bcd7cceb3',
 ]
-if country in ('de','gb'):
+if country in ('de','gb','*'):
     data=Path('installed/assets/Code/infantry_data.js').read_text()
     rigs=json.loads(data.split('=',1)[1].strip().rstrip(';'))
     wrists=rigs[manifest['mapping']['infantry'][country]]['hands']
+    if country=='*': wrists=[(-z,y,x) for x,y,z in wrists]
 
 def check_sleeves(level, positions, weights, uv, faces):
     # Weld only texture seams with identical bind position and identical skin.
@@ -50,7 +52,7 @@ def check_sleeves(level, positions, weights, uv, faces):
                 graph.setdefault(i,set()).add(j)
         assert min(bands[x] for x in [bone-1,bone+1,bone+2])>=10
         assert all(n==1 and edges[b,a]==1 for (a,b),n in edges.items()),(level,bone,'open edge or winding')
-        if country in ('de','gb'):
+        if country in ('de','gb','*'):
             # Cuff vertices have at least 99% hand influence. Weld the UV seam.
             cuff={p for p,(a,b,c,d) in graph if int(b//2)==bone+2 and b%2>=.99}
             assert len(cuff)>=5, (level,bone,'missing cuff')

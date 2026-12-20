@@ -7,7 +7,7 @@ const {chromium}=require('playwright-core'), assert=require('node:assert/strict'
   assert.equal(nations.length,8);
   assert.equal(new Set(Object.values(mapping)).size,8);
   const sheets=nations.flatMap(country=>[0,1,2,3].map(lod=>['proportion',lod,country]));
-  for(const [view,lod,country='fr'] of [['fit',0,'pair'],...sheets,['fit',0,'gb'],['drape',0,'gb'],['equipment',0,'de'],['fit',0,'de'],['drape',0,'de'],['fit',1,'de'],['fit',2,'de'],['fit',3,'de'],['equip',0],['fit',0],['fit',1],['drape',0],['rebuild',0],['grasp',0],['tunic',0],['grasp',1],['grasp',2],['grasp',3]]){
+  for(const [view,lod,country='fr'] of [['fit',0,'*'],['fit',0,'pair'],...sheets,['fit',0,'gb'],['drape',0,'gb'],['equipment',0,'de'],['fit',0,'de'],['drape',0,'de'],['fit',1,'de'],['fit',2,'de'],['fit',3,'de'],['equip',0],['fit',0],['fit',1],['drape',0],['rebuild',0],['grasp',0],['tunic',0],['grasp',1],['grasp',2],['grasp',3]]){
    const page=await browser.newPage({viewport:lod?{width:660,height:440}:{width:1320,height:880}});
    const errors=[];
    page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
@@ -18,7 +18,7 @@ const {chromium}=require('playwright-core'), assert=require('node:assert/strict'
    const result=await page.evaluate(()=>window.statusSheet);
    assert(!result.error,result.error);assert.deepEqual(errors,[]);
    assert.equal(result.stats.length,6);
-   if(country==='pair')assert(result.stats[4].runFrames&&result.stats[5].actions);
+   if(view==='fit'&&(country==='pair'||country==='*'))assert(result.stats[4].runFrames&&result.stats[5].actions);
    if(view==='proportion'){
     assert(result.stats[3].runFrames&&result.stats[4].runFrames&&result.stats[5].actions);
     for(const [index,stats] of result.stats.entries()){

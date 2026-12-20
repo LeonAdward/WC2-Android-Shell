@@ -7,7 +7,7 @@ require(root+'/Code/infantry_data.js');
 require(root+'/Code/infantry.js');
 const m=require(base+'batch_manifest.json'), key=m.mapping.infantry[process.argv[3]||'fr'];
 const model=m.models[key], rig=WC2InfantryData[key];
-const british=process.argv[3]==='gb';assert(british||rig.fieldTail);
+const shortJacket=rig.generic||process.argv[3]==='gb';assert(shortJacket||rig.fieldTail);
 const cycle=(n,blend,walk=false)=>Array.from({length:n},(_,i)=>({phase:i/n,blend,walk}));
 const samples=[{},...cycle(64,1),...cycle(32,1,true),
  ...Array.from({length:9},(_,i)=>cycle(32,(i+1)/10)).flat()];
@@ -98,9 +98,9 @@ for(const info of [model,...model.lods.slice(1)]){
   if(face.every(v=>v.coat))coat.push(face);
   else if(face.every(v=>!v.coat)&&face.reduce((a,v)=>a+v.leg,0)>.9&&face.some(v=>v.p[1]>.24))legs.push(face);
  }
- for(const [k,faces] of Object.entries(sleeves))inspectShell(info.bin+' sleeve '+k,faces,motions,(british||german)?100:121);
+ for(const [k,faces] of Object.entries(sleeves))inspectShell(info.bin+' sleeve '+k,faces,motions,(shortJacket||german)?100:121);
  if(german)for(const [k,faces] of Object.entries(pantLegs))inspectShell(info.bin+' trouser leg '+k,faces,legMotions,50);
- if(british)continue;
+ if(shortJacket)continue;
  assert(coat.length>=80&&legs.length>20);
  const used=new Set([...coat.flat(),...legs.flat()]);
  const ready=face=>{const tri=face.map(v=>v.skinned);return {tri,b:bounds(tri)}};
