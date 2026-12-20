@@ -7,12 +7,12 @@
  const wave=t=>Math.sin(Math.PI*clamp(t));
  const local=port=>V.FromArray(port).scale(.001);
  const styles={
-  // wind-up, last impact, recoil distance, pitch, arc, flash radius
-  panzer:[98,520,.022,.024,.025,.052],
-  tank:[155,610,.054,.052,.07,.088],
-  heavytank:[184,700,.063,.061,.085,.113],
-  artillery:[188,820,.058,.055,.23,.102],
-  rocket:[145,980,.022,.027,.27,.075],
+  // wind-up, last impact, recoil distance, pitch, naval arc, flash radius
+  panzer:[98,520,.022,.024,0,.052],
+  tank:[155,610,.054,.052,0,.088],
+  heavytank:[184,700,.063,.061,0,.113],
+  artillery:[188,820,.058,.055,0,.102],
+  rocket:[145,980,.022,.027,0,.075],
   destroyer:[105,620,.012,.01,.095,.05],
   cruiser:[125,700,.014,.014,.12,.064],
   battleship:[142,835,.019,.016,.15,.076],
@@ -23,6 +23,23 @@
   bomber:[0,490,0,.065,0,.04],
   transportplane:[0,610,0,.045,0,.035]
  };
+ // Horizontal speeds in model lengths per simulation second, and maximum
+ // height above the sight line as a fraction of horizontal range. Map tiles
+ // compress distance. The combat clock plays the flight back in slow motion.
+ const flights={
+  panzer:[30,.007],tank:[29,.008],heavytank:[29,.008],
+  artillery:[31,.008],howitzer:[8,.045],heavyHowitzer:[7,.06],rocket:[8.5,.055]
+ };
+ function riseAt(spec,range,scale){
+  if(!explosive(spec))return 0;
+  const profile=flights[spec.flight||spec.kind];
+  if(!profile)return Math.min(range*styles[spec.kind][4],scale*1.45);
+  // Constant horizontal velocity, uniform downward acceleration. Relative
+  // to the chord between endpoints, y(u) = g*T²*u*(1-u)/2.
+  const [speed,limit]=profile;
+  const seconds=range/(speed*scale);
+  return Math.min(9.81*scale*seconds*seconds/8,limit*range,scale*.55);
+ }
  const ocean=new Set(['destroyer','cruiser','battleship','transportship','submarine','aircraftcarrier']);
  const aircraft=new Set(['fighter','bomber','transportplane']);
  const colors={hot:[1,.91,.47],amber:[1,.39,.047],mist:[.66,.72,.76],smoke:[.38,.355,.314],wake:[.65,.91,.99]};
@@ -69,7 +86,7 @@
  function valid(root){return root&&!root.isDisposed()&&root.isEnabled();}
  // Resolve one contact per salvo before combat can remove or replace the defender.
  // Thin instances share a geometry; cast in the victim's own local frame.
- function aim(v,area,origin,kind){
+ function aim(v,area,origin,kind,source){
   const root=v.meshes.get(area.id)?.unit,unit=area.armies?.[0];
   const present=valid(root)&&(!unit||unit.uid===root._wc2UnitUid);
   const type=(present&&mounts[root._wc2ModelTargetFile]?.kind)||unit?.type;
@@ -84,9 +101,18 @@
   const model=v._importedStaticModels.get(root._wc2ConvertedFile);
   if(!model||type==='infantry')return center;
   const inv=root.getWorldMatrix().clone().invert();
-  const start=origin?V.TransformCoordinates(origin,inv):new V(0,2,0);
+  // Approximate the final approach by the tangent at contact. Use the
+  // same trajectory as the tracer, with gravity along world Y on slopes.
+  let from=origin;
+  const spec=mounts[source?._wc2ModelTargetFile];
+  if(origin&&spec&&flights[kind]){
+   const range=Math.hypot(center.x-origin.x,center.z-origin.z);
+   from=origin.clone();
+   from.y+=4*riseAt(spec,range,Math.abs(source.scaling.x)||1);
+  }
+  const start=from?V.TransformCoordinates(from,inv):new V(0,2,0);
   if(kind==='submarine')start.y=height;
-  const slope={artillery:.92,rocket:1.08,battleship:.6,cruiser:.48,destroyer:.38}[kind]||0;
+  const slope={battleship:.6,cruiser:.48,destroyer:.38}[kind]||0;
   start.y+=slope*Math.hypot(start.x,start.z);
   const ray=new B.Ray(start,mid.subtract(start).normalize());
   const a=new V(),b=new V(),d=new V();
@@ -280,6 +306,9 @@
     const at=style[0]+i*(kind==='rocket'?112:kind==='panzer'?84:86);
     const end=style[1]-(count-1-i)*(kind==='rocket'?112:kind==='panzer'?84:86);
     const shot={at,end,port:local(ports[(sequence+i)%ports.length])};
+    // The first ground projectile leaves before recoil. Do not let the
+    // frame interval move its launch point along the recoiling barrel.
+    if(!i&&flights[kind])shot.origin=world(root,shot.port);
     if(!launch){
      shot.flash=shape(c,'muzzle-core',kind==='submarine'?'wake':'hot');
      shot.jet=shape(c,'muzzle-jet',kind==='submarine'?'wake':'amber');
@@ -296,7 +325,7 @@
  }
  function animate(c,t){
   const {root,kind,style,scale,target}=c;
-  const [delay,duration,travel,pitch,arc,radius]=style;
+  const [delay,duration,travel,pitch,,radius]=style;
   let kick=0;
   for(const shot of c.shots){
    const dt=t-shot.at;
@@ -351,7 +380,7 @@
    orb(shot.flash,muzzle,size*.66*glow,1);
    const axis=dir.scale(1/Math.max(.0001,distance));
    const horizontal=Math.hypot(dir.x,dir.z);
-   const rise=explosive(c.spec)?Math.min(horizontal*arc,scale*1.45):0;
+   const rise=shot.rise??=riseAt(c.spec,horizontal,scale);
    axis.y+=4*rise/Math.max(.0001,distance);
    axis.normalize();
    streak(shot.jet,muzzle,muzzle.add(axis.scale(size*3.6*glow)),size*(water?.35:.94)*glow);
@@ -397,7 +426,10 @@
  function ground(v,source,unit,target){
   const r=locate(v,source,unit.uid);
   if(!r||!duration(v,source,unit.uid))return false;
-  return begin(v,r,aim(v,target,releasePoint(r),mounts[r._wc2ModelTargetFile].kind),performance.now());
+  const spec=mounts[r._wc2ModelTargetFile];
+  const level=v._importedStaticModels.get(r._wc2ConvertedFile)?.lodLevel;
+  const origin=world(r,local(spec.short?.[level]||spec.ports[0]));
+  return begin(v,r,aim(v,target,origin,spec.kind,r),performance.now());
  }
  function air(v,entry,r){
   const now=performance.now();
