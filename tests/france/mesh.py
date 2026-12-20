@@ -2,7 +2,7 @@
 from pathlib import Path
 from hashlib import sha256
 from collections import Counter
-import json,struct,sys
+import json,math,struct,sys
 root=Path('installed/assets/wc2-static/imported')
 manifest=json.loads((root/'batch_manifest.json').read_bytes())
 country=sys.argv[1] if len(sys.argv)>1 else 'fr'
@@ -20,6 +20,11 @@ german_hands=[
     '2792fe501f4951f605089166af39e0a3e7e7225114ec98a1f7d6ac686c8ce18c',
     '722f964f5c806e4c51d3168164bc2bdc3f46e01cd8140590fec3883bcd7cceb3',
 ]
+if country=='de':
+    data=Path('installed/assets/Code/infantry_data.js').read_text()
+    rigs=json.loads(data.split('=',1)[1].strip().rstrip(';'))
+    wrists=rigs[manifest['mapping']['infantry'][country]]['hands']
+
 def check_sleeves(level, positions, weights, uv, faces):
     # Weld only texture seams with identical bind position and identical skin.
     for bone in (6,10):
@@ -44,6 +49,14 @@ def check_sleeves(level, positions, weights, uv, faces):
                 graph.setdefault(i,set()).add(j)
         assert min(bands[x] for x in [bone-1,bone+1,bone+2])>=10
         assert all(n==1 and edges[b,a]==1 for (a,b),n in edges.items()),(level,bone,'open edge or winding')
+        if country=='de':
+            # Cuff vertices have at least 99% hand influence. Weld the UV seam.
+            cuff={p for p,(a,b,c,d) in graph if int(b//2)==bone+2 and b%2>=.99}
+            assert len(cuff)>=5, (level,bone,'missing cuff')
+            center=[sum(axis)/len(cuff) for axis in zip(*cuff)]
+            gap=math.dist(center,wrists[(bone-6)//4])
+            assert gap<.008, (level,bone,'cuff to wrist center',gap)
+            print('LOD',level,'arm',bone,'cuff to wrist center',round(gap,5))
         seen=set()
         stack=[next(iter(graph))]
         while stack:

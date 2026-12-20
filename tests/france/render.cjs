@@ -19,6 +19,11 @@ const {chromium}=require('playwright-core'), assert=require('node:assert/strict'
    const snap=await page.screenshot({path:'renders/'+(country==='de'?'de-':'')+view+lod+'.png'});
    assert(snap.length>30000,'Empty frame');
    console.log(country,view,lod,snap.length,result.stats[1],result.stats[2]);
+   if(country==='de' && view==='proportion' && lod===0){
+    assert.equal(await page.evaluate(()=>window.showJoints()),120);
+    const annotated=await page.screenshot({path:'renders/de-joints0.png'});
+    assert(!annotated.equals(snap));
+   }
    await page.close();
   }
  } finally {await browser.close()}

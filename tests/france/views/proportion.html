@@ -153,6 +153,54 @@ async function main() {
  });
  window.statusSheet={stats};
 }
+// World-space joints projected through each of the six active game cameras.
+// Read the uploaded matrices, including the current idle breathing phase.
+function showJoints(){
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ svg.setAttribute('viewBox','0 0 1320 880');
+ svg.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+ const add=(tag,props)=>{
+   const element=document.createElementNS(svg.namespaceURI,tag);
+   for(const [k,v] of Object.entries(props))element.setAttribute(k,v);
+   svg.append(element);
+ };
+ for(const [index,{rig,root}] of units.entries()){
+  const r=WC2InfantryData[root._wc2ModelTargetFile];
+  const cam=scene.activeCameras[index],slot=rig.active.indexOf(root);
+  if(slot<0 || root.name!=='de')throw Error('Expected active German palette');
+  const world=root.computeWorldMatrix(true);
+  const screen=new B.Viewport(index%3*440,Math.floor(index/3)*440,440,440);
+  function project(j,[x,y,z]){
+   const off=(slot*WC2Infantry.bones+j)*12,m=rig.data;
+   const point=[0,4,8].map(i=>m[off+i]*x+m[off+i+1]*y+m[off+i+2]*z+m[off+i+3]);
+   const v=B.Vector3.Project(B.Vector3.FromArray(point),world,cam.getTransformationMatrix(),screen);
+   if(!(v.x>screen.x && v.x<screen.x+440 && v.y>screen.y && v.y<screen.y+440))
+     throw Error('Joint outside tile '+index);
+   return [v.x,v.y];
+  }
+  const arms=[],legs=[];
+  for(let i=0;i<2;i++){
+   const j=6+i*4;
+   arms.push([project(j,r.shoulders[i]),project(j,r.elbows[i]),project(j+2,r.hands[i])]);
+   legs.push(r.legs[i].map((v,k)=>project(14+i*4+k,v)));
+  }
+  const center=pair=>pair[0][0].map((v,j)=>(v+pair[1][0][j])/2);
+  const paths=[[arms.map(a=>a[0]),'#fff7c1'],[legs.map(a=>a[0]),'#fff7c1'],
+    [[project(3,r.neck),center(arms),project(1,r.waist),center(legs)],'#fff7c1']];
+  for(let i=0;i<2;i++){
+    const color=i===r.trigger?'#ff995a':'#52e4db';
+    paths.push([arms[i],color],[legs[1-i],color]);
+  }
+  for(const [points,color] of paths){
+   for(const [stroke,w] of [['#102024',4.5],[color,2.25]])
+    add('polyline',{points:points.join(' '),fill:'none',stroke,'stroke-width':w,'stroke-linejoin':'round'});
+   for(const [cx,cy] of points)add('circle',{cx,cy,r:3.6,fill:color,stroke:'#102024','stroke-width':1.5});
+  }
+ }
+ document.body.append(svg);
+ return svg.querySelectorAll('circle').length;
+}
+window.showJoints=showJoints;
 main().catch(e=>{console.error(String(e));window.statusSheet={error:e.stack};});
 </script>
 </html>
