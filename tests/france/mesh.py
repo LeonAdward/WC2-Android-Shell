@@ -1,16 +1,31 @@
-"""Inspect the French continuous sleeves, sleeve UVs and both hands."""
+"""Inspect the continuous sleeves, sleeve UVs and both hands."""
 from pathlib import Path
+from hashlib import sha256
 from collections import Counter
-import json,struct
+import json,struct,sys
 root=Path('installed/assets/wc2-static/imported')
 manifest=json.loads((root/'batch_manifest.json').read_bytes())
-model=manifest['models'][manifest['mapping']['infantry']['fr']]
+country=sys.argv[1] if len(sys.argv)>1 else 'fr'
+model=manifest['models'][manifest['mapping']['infantry'][country]]
+row,texture_area,parts,budgets={
+    'fr':(320,2048*1024,2,[(15297,23238,873740),(6281,10145,362412),
+                           (3023,4378,171428),(1492,2076,84128)]),
+    'de':(128,512*512,4,[(6086,8505,343252),(4474,5686,248962),
+                         (2560,2825,139924),(1423,1294,76160)])
+}[country]
+# Finger topology varies by distance. Pin the complete original hand sections.
+german_hands=[
+    '3e0c3fb7fe4d43145ad8b679979ae270423aba6ebb3805713ba942840c469f65',
+    '1613f41c68f19d5bc63bc46a0e919dc299c79f1c8725952e8b6f0c04bda0c73d',
+    '2792fe501f4951f605089166af39e0a3e7e7225114ec98a1f7d6ac686c8ce18c',
+    '722f964f5c806e4c51d3168164bc2bdc3f46e01cd8140590fec3883bcd7cceb3',
+]
 def check_sleeves(level, positions, weights, uv, faces):
     # Weld only texture seams with identical bind position and identical skin.
     for bone in (6,10):
         def sleeve(i):
             a,b,c,d=weights[i]
-            return c==0 and d==320 and (int(a//2),int(b//2)) in {
+            return c==0 and d==row and (int(a//2),int(b//2)) in {
                 (bone,bone-1),(bone,bone+1),(bone+1,bone+2)}
         edges=Counter()
         graph={}
@@ -19,7 +34,7 @@ def check_sleeves(level, positions, weights, uv, faces):
             if not all(sleeve(i) for i in face):
                 continue
             (a,b),(c,d),(e,f)=[uv[i] for i in face]
-            twice_area=abs((c-a)*(f-b)-(e-a)*(d-b))*2048*1024
+            twice_area=abs((c-a)*(f-b)-(e-a)*(d-b))*texture_area
             assert twice_area>0.002, (level,bone,'collapsed UV',face)
             bands[int(weights[face[0]][1]//2)]+=1
             loop=[(positions[i],weights[i]) for i in face]
@@ -43,13 +58,14 @@ def check_sleeves(level, positions, weights, uv, faces):
 for level,info in enumerate([model,*model['lods'][1:]]):
     buf=(root/info['bin']).read_bytes()
     # Budgets are for the previous uniform, including its hand submesh.
-    max_vertices,max_faces,max_bytes=[
-        (15297,23238,873740),(6281,10145,362412),
-        (3023,4378,171428),(1492,2076,84128)][level]
+    max_vertices,max_faces,max_bytes=budgets[level]
     assert len(buf)<=max_bytes
     nv=nt=0
     offset=16
-    for part in range(2):
+    assert info["parts"]==parts
+    for part in range(parts):
+        if country=="de" and part==3:
+            assert sha256(buf[offset:]).hexdigest()==german_hands[level]
         size,width,n,k=struct.unpack_from('<HHII',buf,offset)
         offset=(offset+12+size+3)&~3
         positions=list(struct.iter_unpack('<3f',buf[offset:offset+n*12]))
@@ -65,7 +81,7 @@ for level,info in enumerate([model,*model['lods'][1:]]):
             check_sleeves(level,positions,weights,uv,faces)
     assert offset==len(buf)
     assert nv<=max_vertices and nt<=max_faces
-    print("French LOD",level,nv,"vertices",nt,"faces",len(buf),"bytes")
+    print(country,"LOD",level,nv,"vertices",nt,"faces",len(buf),"bytes")
     counts=Counter()
     edges=Counter()
     for face in faces:
@@ -74,6 +90,7 @@ for level,info in enumerate([model,*model['lods'][1:]]):
         counts[bones.pop()]+=1
         for i,j in zip(face,face[1:]+face[:1]):
             edges[tuple(sorted((positions[i],positions[j])))]+=1
-    assert set(counts)=={8,12} and min(counts.values())>=120, (level,counts)
-    assert all(n==2 for n in edges.values()),level
-    print('French LOD',level,'triangles by hand',dict(counts))
+    assert set(counts)=={8,12} and min(counts.values())>=(120 if country=="fr" else [300,100,24,12][level]), (level,counts)
+    if country=="fr":
+        assert all(n==2 for n in edges.values()),level
+    print(country,'LOD',level,'triangles by hand',dict(counts))

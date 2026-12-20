@@ -110,8 +110,9 @@ async function main() {
   await script('/Code/infantry.js');
  }
  window.manifest=await (await data('batch_manifest.json')).json();
- const map=Array(6).fill(['fr',manifest.mapping.infantry.fr]);
- if(map.length!==6) throw Error('Expected six French views');
+ const country=query.get('country')||'fr';
+ const map=Array(6).fill([country,manifest.mapping.infantry[country]]);
+ if(map.length!==6) throw Error('Expected six infantry views');
  for(const item of map)document.querySelector('section').append(document.createElement('div'));
  await Promise.all(map.map(([code,file],i)=>make(file,code,i,manifest.models[file])));
  await scene.whenReadyAsync();
@@ -120,9 +121,9 @@ async function main() {
   const now=0, phase=[.08,.28,.50,.73,.79,.18][index];
   viewer._transitVisual={unit:root,stride:1.20,runPhase:phase,runBlend:1,walk:false,vehicleDistance:3};
   rig.update(now);
-  root.scaling.setAll(1.24);
-  root.position.x=(index%3-1)*1.9+.128*Math.cos(root.rotation.y);
-  root.position.y-=.08;
+  root.scaling.setAll((country==='de' ? 1.18 : 1.24));
+  root.position.x=(index%3-1)*1.9+(country==='de' ? .026 : .128)*Math.cos(root.rotation.y);
+  root.position.y-=(country==='de' ? .043 : .08);
  }
  scene.activeCameras=[];
  units.forEach(({meshes},i)=>{

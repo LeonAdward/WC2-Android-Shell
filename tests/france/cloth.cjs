@@ -1,11 +1,11 @@
-// Flat-ground coat-to-trouser crossings on the installed French geometry.
+// Flat-ground coat-to-trouser crossings on the installed greatcoat geometry.
 const fs=require('node:fs'), assert=require('node:assert/strict');
 const root=process.argv[2], base=root+'/wc2-static/imported/';
 global.window=global;
 global.BABYLON=require(root+'/Code/babylon.js');
 require(root+'/Code/infantry_data.js');
 require(root+'/Code/infantry.js');
-const m=require(base+'batch_manifest.json'), key=m.mapping.infantry.fr;
+const m=require(base+'batch_manifest.json'), key=m.mapping.infantry[process.argv[3]||'fr'];
 const model=m.models[key], rig=WC2InfantryData[key];
 assert(rig.fieldTail);
 const cycle=(n,blend,walk=false)=>Array.from({length:n},(_,i)=>({phase:i/n,blend,walk}));
@@ -49,7 +49,7 @@ function skin({p,weights},pose){
 const motions=[{},...cycle(120,1),...cycle(48,1,true),...['fire','hit','victory','death'].flatMap(
  action=>Array.from({length:action==='fire'?61:13},(_,i)=>({action,t:i/(action==='fire'?60:12)})))];
 function inspectSleeve(name,faces){
- assert(faces.length>120);
+ assert(faces.length>=(key===m.mapping.infantry.de?100:121));
  const verts=new Set(faces.flat());
  for(const opt of motions){
   const pose=WC2Infantry.pose(rig,opt);

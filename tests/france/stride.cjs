@@ -1,14 +1,15 @@
-// Exercise the installed French boots with the game's own bone palette.
+// Exercise the installed greatcoat infantry boots with the game's own bone palette.
 const fs=require('node:fs'), assert=require('node:assert/strict');
 const root=process.argv[2], base=root+'/wc2-static/imported/';
 global.window=global;
 global.BABYLON=require(root+'/Code/babylon.js');
 require(root+'/Code/infantry_data.js');
 require(root+'/Code/infantry.js');
-const m=require(base+'batch_manifest.json'), key=m.mapping.infantry.fr;
+const m=require(base+'batch_manifest.json'), key=m.mapping.infantry[process.argv[3]||'fr'];
 const model=m.models[key], rig=WC2InfantryData[key];
 assert(rig.fieldTail);
-assert.equal(Object.values(WC2InfantryData).filter(r=>r.fieldTail).length,1);
+assert.deepEqual(Object.keys(WC2InfantryData).filter(k=>WC2InfantryData[k].fieldTail).sort(),
+ [m.mapping.infantry.fr,m.mapping.infantry.de].sort());
 const poses=Array.from({length:101},(_,i)=>WC2Infantry.pose(rig,{phase:i/100,blend:1}));
 for(const info of [model,...model.lods.slice(1)]){
  const buf=fs.readFileSync(base+info.bin);

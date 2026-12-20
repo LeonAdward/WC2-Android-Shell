@@ -110,8 +110,9 @@ async function main() {
   await script('/Code/infantry.js');
  }
  window.manifest=await (await data('batch_manifest.json')).json();
- const map=Array(6).fill(['fr',manifest.mapping.infantry.fr]);
- if(map.length!==6) throw Error('Expected six French views');
+ const country=query.get('country')||'fr';
+ const map=Array(6).fill([country,manifest.mapping.infantry[country]]);
+ if(map.length!==6) throw Error('Expected six infantry views');
  for(const item of map)document.querySelector('section').append(document.createElement('div'));
  await Promise.all(map.map(([code,file],i)=>make(file,code,i,manifest.models[file])));
  await scene.whenReadyAsync();
@@ -124,9 +125,9 @@ async function main() {
    rig.action(root,pose,1); rig.actions.get(root).start=0; now=phase*1000;
   }
   rig.update(now);
-  root.scaling.setAll(1.24);
-  root.position.x=(index%3-1)*1.9+.192*Math.cos(root.rotation.y);
-  root.position.y-=.109;
+  root.scaling.setAll((country==='de' ? 1.20 : 1.24));
+  root.position.x=(index%3-1)*1.9+(country==='de' ? .052 : .192)*Math.cos(root.rotation.y);
+  root.position.y-=(country==='de' ? .083 : .109);
  }
  scene.activeCameras=[];
  units.forEach(({meshes},i)=>{

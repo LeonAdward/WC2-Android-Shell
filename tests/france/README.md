@@ -1,8 +1,8 @@
-# French infantry render regression
+# French and German infantry render regression
 
 [Download the cumulative overlay](overlay.zip). Use the unpacked WC2 Babylon 7 GUI game assets as the base. Back up the original files and merge the archive at the parent of assets. This is a resource update for a build, not an installer for a signed APK.
 
-The branch workflow installs the archive over the two original texture fixtures. It checks the engine hash, mesh topology, pose and damage timing. It then renders the installed WS2B meshes in Chrome with Babylon.js and the game skinning shader. Download france-render from the workflow run to inspect the eleven PNGs. The close-ups deliberately magnify distant levels of detail to expose missing fingers. The two distant levels use the runtime's static palette. This harness does not measure Android frame times.
+The branch workflow installs the archive over the original texture fixtures. It checks the engine hash, mesh topology, pose and damage timing. It then renders the installed WS2B meshes in Chrome with Babylon.js and the game skinning shader. Download france-render from the workflow run to inspect the seventeen PNGs. The close-ups deliberately magnify distant levels of detail to expose missing fingers. The two distant levels use the runtime's static palette. This harness does not measure Android frame times.
 
 The rebuild0 sheet shows the new French uniform at rest, running and aiming from two sides. Both coat panels use the original fabric atlas. The front bends with the leading thigh and the rear moves on two auxiliary bones. The French variant also changes helmet scale, shoulder profile, low ready position, running lean and foot roll.
 
@@ -17,3 +17,9 @@ The fit0 and fit1 sheets inspect the new French sleeves and trousers in idle, ru
 Each sleeve is now one connected shell from shoulder to cuff. The mesh check welds matching texture seams only where skinning also matches. The motion test checks for crossings between non-adjacent triangles within each sleeve for 269 sampled poses per arm and level. Contacts between separate pieces such as the sleeve, torso, wrist and equipment are outside this test. Inspect equip0 for the canvas knapsack, strap hardware and cartridge pouches.
 
 The proportion0 sheet shows the French soldier from the front, side and back, then two running views and a firing pose. The new build tapers the sleeves, fits the waist and coat to the pelvis and moves the knees and ankles closer together. No additional geometry, textures or bones are needed. The mesh test checks the previous vertex, triangle and binary size limits separately at each level.
+
+## German greatcoat
+
+The de-proportion0, de-drape0 and de-fit0 sheets show the installed German infantry. The German rig shares the French greatcoat gait. Its boots and leg indices follow the same left and right convention. The new geometry includes separate coat tails, trouser legs, an underarm panel, belt and continuous sleeves. The stock is tapered along the original rifle axis. The hand sections are checked against their previous hashes, and the original four mesh size limits are enforced. The shader, damage logic and existing French meshes are unchanged.
+
+The sleeve crossing and coat clearance checks run independently on both rigs. The far levels are rendered with the game's static palette. The movement checks on those levels apply the bone matrices offline.
