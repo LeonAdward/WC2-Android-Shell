@@ -4,7 +4,7 @@ const {chromium}=require('playwright-core'),fs=require('fs'),assert=require('nod
  try{
   const page=await browser.newPage({viewport:{width:540,height:300}});
   const errors=[];
-  page.on('console',m=>{if(m.type()==='error'||m.text().includes('[WC2]')) errors.push(m.text())});
+  page.on('console',m=>{if(m.type()==='error'||m.text().includes('[WC2]')) errors.push([m.text(),m.location().url])});
   page.on('pageerror',e=>errors.push(String(e)));
   page.on('response',r=>{if(!r.ok())errors.push(r.url())});
   await page.goto('http://127.0.0.1:8323/test.html');
