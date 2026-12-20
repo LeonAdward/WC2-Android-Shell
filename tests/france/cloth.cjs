@@ -7,7 +7,7 @@ require(root+'/Code/infantry_data.js');
 require(root+'/Code/infantry.js');
 const m=require(base+'batch_manifest.json'), key=m.mapping.infantry[process.argv[3]||'fr'];
 const model=m.models[key], rig=WC2InfantryData[key];
-const shortJacket=rig.generic||['gb','ru'].includes(process.argv[3]);assert(shortJacket||rig.fieldTail);
+const shortJacket=rig.generic||['gb','ru','am','cn','ja'].includes(process.argv[3]);assert(shortJacket||rig.fieldTail);
 const cycle=(n,blend,walk=false)=>Array.from({length:n},(_,i)=>({phase:i/n,blend,walk}));
 const samples=[{},...cycle(64,1),...cycle(32,1,true),
  ...Array.from({length:9},(_,i)=>cycle(32,(i+1)/10)).flat()];

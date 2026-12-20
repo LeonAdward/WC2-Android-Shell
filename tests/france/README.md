@@ -2,7 +2,7 @@
 
 [Download the cumulative overlay](overlay.zip). Use the unpacked WC2 Babylon 7 GUI game assets as the base. Back up the original files and merge the archive at the parent of assets. This is a resource update for a build, not an installer for a signed APK.
 
-The branch workflow installs the archive over the original texture fixtures. It checks the engine hash, mesh topology, pose and damage timing. It then renders the installed WS2B meshes in Chrome with Babylon.js and the game skinning shader. Download france-render from the workflow run to inspect the 56 PNGs. The close-ups deliberately magnify distant levels of detail to expose missing fingers. At distance only idle units use the static palette in these views. This harness does not measure Android frame times.
+The branch workflow installs the archive over the original texture fixtures. It checks the engine hash, mesh topology, pose and damage timing. It then renders the installed WS2B meshes in Chrome with Babylon.js and the game skinning shader. Download france-render from the workflow run to inspect the 62 PNGs. The close-ups deliberately magnify distant levels of detail to expose missing fingers. At distance only idle units use the static palette in these views. This harness does not measure Android frame times.
 
 The rebuild0 sheet shows the new French uniform at rest, running and aiming from two sides. Both coat panels use the original fabric atlas. The front bends with the leading thigh and the rear moves on two auxiliary bones. The French variant also changes helmet scale, shoulder profile, low ready position, running lean and foot roll.
 
@@ -39,3 +39,22 @@ The generic-fit0 sheet shows the trigger arm above the support arm during idle, 
 The ru-fit0 sheet shows the Soviet trigger and support arms. The sovietpair-fit0 sheet compares Soviet and French sleeves at equal scale. All four Soviet meshes undergo sleeve topology, UV, motion and cuff checks.
 
 British arm refinement preserves the previous topology while rounding the shoulder and outer elbow and tapering the forearm. German, Soviet and generic sleeves use the green channel of the hand detail map for fabric weave, localized folds and cuff stitching. The original red channel still supplies hand detail. The mesh test rejects triangles crossing between the sleeve and other shader regions on those three rigs.
+
+The American, Chinese and Japanese rigs now use two closed sleeves and a shoulder yoke, with the elbow hinge plane shared by both arm bones. The wrist landmarks match the original hands. Their fit sheets use the same arm views as the Soviet sheet. Joint overlays use the uploaded palette. The Chinese uniform and hands share one part. Its two smallest meshes retain a minimum of 100 faces per sleeve, trading a small increase in those levels against savings at L0/L1.
+
+### Three additional rigs, before and after (vertices, triangles, bytes)
+
+```
+am 0 (8465, 13524, 487520) -> 8146 12820 467984
+am 1 (3969, 5588, 224094) -> 3778 5187 212522
+am 2 (2193, 2702, 121532) -> 2086 2475 115032
+am 3 (1045, 1007, 56256) -> 1031 972 55376
+cn 0 (11390, 13748, 629244) -> 11179 13407 617070
+cn 1 (5401, 5502, 292296) -> 5381 5498 291312
+cn 2 (3183, 2643, 168678) -> 3221 2743 171102
+cn 3 (1551, 1346, 82560) -> 1614 1460 86268
+ja 0 (4247, 5993, 239888) -> 4062 5696 229228
+ja 1 (2936, 3601, 162610) -> 2891 3579 160318
+ja 2 (2040, 2232, 111388) -> 1940 2098 105784
+ja 3 (1148, 1031, 61364) -> 1083 957 57800
+```

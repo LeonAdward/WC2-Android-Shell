@@ -8,6 +8,9 @@ manifest=json.loads((root/'batch_manifest.json').read_bytes())
 country=sys.argv[1] if len(sys.argv)>1 else 'fr'
 model=manifest['models'][manifest['mapping']['infantry'][country]]
 row,texture_area,parts,budgets={
+    'am':(64,2048*1024,2,[(8465,13524,487520),(3969,5588,224094),(2193,2702,121532),(1045,1007,56256)]),
+    'ja':(384,512*512,3,[(4247,5993,239888),(2936,3601,162610),(2040,2232,111388),(1148,1031,61364)]),
+    'cn':(448,2048*1024,1,[(11390,13748,629244),(5401,5502,292296),(3221,2743,171102),(1614,1460,86268)]),
     '*':(0,2048*1024,2,[(10865,14087,606096),(5413,5499,292874),(3222,2642,170564),(1421,1291,76008)]),
     'ru':(192,2048*1024,2,[(10244,14120,576488),(5191,5798,284010),(3069,2810,164228),(1276,1233,68700)]),
     'gb':(256,2048*1024,2,[(8609,13839,496320),(3876,5479,218978),(2074,2661,115572),(1090,1385,60684)]),
@@ -23,7 +26,7 @@ german_hands=[
     '2792fe501f4951f605089166af39e0a3e7e7225114ec98a1f7d6ac686c8ce18c',
     '722f964f5c806e4c51d3168164bc2bdc3f46e01cd8140590fec3883bcd7cceb3',
 ]
-if country in ('de','gb','*','ru'):
+if country in ('de','gb','*','ru','am','cn','ja'):
     data=Path('installed/assets/Code/infantry_data.js').read_text()
     rigs=json.loads(data.split('=',1)[1].strip().rstrip(';'))
     wrists=rigs[manifest['mapping']['infantry'][country]]['hands']
@@ -41,7 +44,7 @@ def check_sleeves(level, positions, weights, uv, faces):
         bands=Counter()
         for face in faces:
             if not all(sleeve(i) for i in face):
-                if country in ("de","ru","*"):
+                if country in ("de","ru","*","am","cn","ja"):
                     assert not any(sleeve(i) for i in face), (country,level,"mixed sleeve shader",face)
                 continue
             (a,b),(c,d),(e,f)=[uv[i] for i in face]
@@ -55,7 +58,7 @@ def check_sleeves(level, positions, weights, uv, faces):
                 graph.setdefault(i,set()).add(j)
         assert min(bands[x] for x in [bone-1,bone+1,bone+2])>=10
         assert all(n==1 and edges[b,a]==1 for (a,b),n in edges.items()),(level,bone,'open edge or winding')
-        if country in ('de','gb','*','ru'):
+        if country in ('de','gb','*','ru','am','cn','ja'):
             # Cuff vertices have at least 99% hand influence. Weld the UV seam.
             cuff={p for p,(a,b,c,d) in graph if int(b//2)==bone+2 and b%2>=.99}
             assert len(cuff)>=5, (level,bone,'missing cuff')
@@ -121,7 +124,14 @@ for level,info in enumerate([model,*model['lods'][1:]]):
     counts=Counter()
     edges=Counter()
     for face in faces:
-        bones={int(weights[j][0]//2) for j in face}
+        if country=='cn':
+            # Both hands are embedded in the uniform. The rigid support
+            # hand stores its only nonzero influence in the third slot.
+            bones={int(v//2) for j in face for v in weights[j] if v%2>.999}
+            if not bones.intersection((8,12)) or any(weights[j][2]==0 and weights[j][3]==row for j in face):
+                continue
+        else:
+            bones={int(weights[j][0]//2) for j in face}
         assert len(bones)==1
         counts[bones.pop()]+=1
         for i,j in zip(face,face[1:]+face[:1]):

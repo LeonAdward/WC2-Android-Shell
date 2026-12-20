@@ -13,7 +13,7 @@ python3 mesh.py "*"
 python3 mesh.py ru
 node cloth.cjs "$PWD/installed/assets" ru
 node cloth.cjs "$PWD/installed/assets" "*"
-for nation in fr de gb; do
+for nation in fr de gb am cn ja; do
   python3 mesh.py "$nation"
   node stride.cjs "$PWD/installed/assets" "$nation"
   node cloth.cjs "$PWD/installed/assets" "$nation"

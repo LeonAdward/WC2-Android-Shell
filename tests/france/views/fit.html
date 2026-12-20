@@ -16,7 +16,8 @@ span {font-variant-numeric:tabular-nums;color:#376261;}
 'use strict';
 const B = BABYLON;
 const query = new URLSearchParams(location.search);
-const soviet=query.get('country')==='ru';
+const nation=query.get('country');
+const soviet=['ru','am','cn','ja'].includes(nation);
 const genericArms=soviet||query.get('country')==='*';
 const compare=['pair','sovietpair'].includes(query.get('country'));
 const lod = Number(query.get('lod') || 0);
@@ -130,7 +131,7 @@ async function main() {
   rig.update(now);
   if(genericArms){
    root.scaling.setAll(3.15);
-   root.position.x=(index%3-1)*1.9-(index<3?1:-1)*(soviet?-.45:.55);
+   root.position.x=(index%3-1)*1.9-(index<3?1:-1)*(soviet?({am:-.28,cn:-.32,ja:.29,ru:-.45})[nation]:.55);
    root.position.y+=.635-3.15*.89;
    continue;
   }
