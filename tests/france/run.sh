@@ -10,6 +10,8 @@ node pose.cjs "$PWD/installed/assets"
 node anatomy.cjs "$PWD/installed/assets"
 node stride.cjs "$PWD/installed/assets" '*'
 python3 mesh.py "*"
+python3 mesh.py ru
+node cloth.cjs "$PWD/installed/assets" ru
 node cloth.cjs "$PWD/installed/assets" "*"
 for nation in fr de gb; do
   python3 mesh.py "$nation"
