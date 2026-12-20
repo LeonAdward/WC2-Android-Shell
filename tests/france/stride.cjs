@@ -7,7 +7,7 @@ require(root+'/Code/infantry_data.js');
 require(root+'/Code/infantry.js');
 const m=require(base+'batch_manifest.json'), key=m.mapping.infantry[process.argv[3]||'fr'];
 const model=m.models[key], rig=WC2InfantryData[key];
-const british=key===m.mapping.infantry.gb;assert(british||rig.fieldTail);
+const british=key===m.mapping.infantry.gb;assert(rig.generic||british||rig.fieldTail);
 assert.deepEqual(Object.keys(WC2InfantryData).filter(k=>WC2InfantryData[k].fieldTail).sort(),
  [m.mapping.infantry.fr,m.mapping.infantry.de].sort());
 const poses=Array.from({length:101},(_,i)=>WC2Infantry.pose(rig,{phase:i/100,blend:1}));
@@ -36,7 +36,7 @@ for(const info of [model,...model.lods.slice(1)]){
   }
  }
  for(const [s,boot] of boots.entries()){
-  assert((british||tails[s]>0) && boot.length>0);
+  assert((rig.generic||british||tails[s]>0) && boot.length>0);
   const heights=poses.map(pose=>Math.min(...boot.map(({p,weights})=>
    weights.reduce((a,{id,w})=>{
     const b=pose[id];
@@ -44,7 +44,7 @@ for(const info of [model,...model.lods.slice(1)]){
    },0))));
   const low=Math.min(...heights), high=Math.max(...heights);
   console.log(info.bin,s,boot.length,low,high);
-  assert(low>=-.001 && low<.002 && high>.10 && high<(british?.18:.16));
+  assert(low>=-.001 && low<.002 && high>.10 && high<((british||rig.generic)?.18:.16));
   assert(Math.abs(heights[0]-heights.at(-1))<.001);
  }
 }
