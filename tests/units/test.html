@@ -180,7 +180,35 @@ async function checkUnit(file,info){
   check(commit===1,'commit count');
  }
  check(frames[0]!==frames[1]&&frames[1]!==frames[2],'static output');
+ // Measure the world-space tracer tip, not just a configuration parameter.
+ const curves=[];
+ if(['panzer','tank','heavytank','artillery','rocket'].includes(kind)){
+  const limit=kind==='rocket'?.055:file.startsWith('152mm_')?.045:
+   file.startsWith('240_mm_')?.06:kind==='panzer'&&!spec.cannon?0:.008;
+  for(const [range,altitude] of [[2,0],[4,.16],[8,-.12]]){
+   enemy.position.set(range,altitude,0);
+   check(api.ground(viewer,from,unit,to),'replay '+file);
+   const clip=viewer._unitAttacks.get(root),shot=clip.shots[0],start=shot.origin,end=clip.target;
+   const distance=Math.hypot(end.x-start.x,end.z-start.z);
+   let height;
+   for(const f of [.25,.5,.75,.999]){
+    api.tick(viewer,clip.started+shot.at+f*(shot.end-shot.at));
+    const tip=V.TransformCoordinates(B.Axis.Z,shot.tracer.computeWorldMatrix(true));
+    const chord=V.Lerp(start,end,f);
+    check(Math.hypot(tip.x-chord.x,tip.z-chord.z)<.0001,'lateral drift '+file);
+    const dy=tip.y-chord.y;
+    if(f===.25)height=dy/.75;
+    check(Math.abs(dy-4*f*(1-f)*height)<.0001,'inconsistent gravity '+file);
+    check(dy>=-.0001&&dy<=limit*distance+.0001,'excess arc '+file);
+   }
+   check(!limit||height>0,'missing drop '+file);
+   curves.push({distance,height});
+   api.stop(viewer,root);
+  }
+  check(!limit||curves[0].height<curves[1].height&&curves[1].height<curves[2].height,'range response '+file);
+  api.clear(viewer);
+ }
  scene.dispose();
- return {frames,vertices:n,triangles:k/3,shots:c.shots.length,barrel:c.tubes?.length||0};
+ return {frames,curves,vertices:n,triangles:k/3,shots:c.shots.length,barrel:c.tubes?.length||0};
 }
 </script>
