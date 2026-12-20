@@ -42,6 +42,12 @@ def check_sleeves(level, positions, weights, uv, faces):
 
 for level,info in enumerate([model,*model['lods'][1:]]):
     buf=(root/info['bin']).read_bytes()
+    # Budgets are for the previous uniform, including its hand submesh.
+    max_vertices,max_faces,max_bytes=[
+        (15297,23238,873740),(6281,10145,362412),
+        (3023,4378,171428),(1492,2076,84128)][level]
+    assert len(buf)<=max_bytes
+    nv=nt=0
     offset=16
     for part in range(2):
         size,width,n,k=struct.unpack_from('<HHII',buf,offset)
@@ -53,9 +59,13 @@ for level,info in enumerate([model,*model['lods'][1:]]):
         assert width==2
         faces=list(struct.iter_unpack('<3H',buf[offset:offset+k*width]))
         offset+=k*width
+        nv+=n
+        nt+=len(faces)
         if part==0:
             check_sleeves(level,positions,weights,uv,faces)
     assert offset==len(buf)
+    assert nv<=max_vertices and nt<=max_faces
+    print("French LOD",level,nv,"vertices",nt,"faces",len(buf),"bytes")
     counts=Counter()
     edges=Counter()
     for face in faces:

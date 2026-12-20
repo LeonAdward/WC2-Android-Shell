@@ -46,7 +46,7 @@ function skin({p,weights},pose){
  }
  return v;
 }
-const motions=[{},...cycle(24,1),...cycle(16,1,true),...['fire','hit','victory','death'].flatMap(
+const motions=[{},...cycle(120,1),...cycle(48,1,true),...['fire','hit','victory','death'].flatMap(
  action=>Array.from({length:action==='fire'?61:13},(_,i)=>({action,t:i/(action==='fire'?60:12)})))];
 function inspectSleeve(name,faces){
  assert(faces.length>120);
