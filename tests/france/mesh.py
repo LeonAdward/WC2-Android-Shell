@@ -21,8 +21,8 @@ row,texture_area,parts,budgets={
 }[country]
 # Finger topology varies by distance. Pin the complete refitted hand sections.
 german_hands=[
-    '8e0ad742aa2f0843726ffd3be7333a878c6648de4204246d8cbfd85d3c9cbc6c',
-    'eb4e84e6e2df8efc943ca8e511c8a93ffb259a88960e52af8b327bdb934e59c9',
+    '500f11301520471559b62ad88de8ead887d1637b726451fbdc4741f1916523df',
+    'aea01f491f7cd1b4876c21c111935ab7e296867ee73dd4c49f54edec859452e0',
     'e3063d82830787e3979e0a7a8642e77147d8e7a3409a726bf74683eb3bbd3c95',
     'e1ab97fd9c3654015835b8a43c00203070eab0a1c5786f7e9d8e15374bda87c7',
 ]
@@ -141,16 +141,35 @@ for level,info in enumerate([model,*model['lods'][1:]]):
             edges[tuple(sorted((positions[i],positions[j])))]+=1
     assert set(counts)=={8,12} and min(counts.values())>=(120 if country=="fr" else [300,100,24,12][level]), (level,counts)
     if country in ('am','cn','ja','gb','de','*','ru'):
-        # Every closed section is attached to the correct hand bone. The
-        # first cross-section of each palm is centred on its wrist landmark.
+        # L0 and L1 are continuous hands. Distant silhouettes retain a wrist ring.
         assert all(n==2 for n in edges.values()),(country,level,'unsealed hand')
         for side,bone in enumerate((8,12)):
             ids=sorted(hand_ids[bone])
             near=420 if country in ('gb','de','*','ru') else 552
             assert counts[bone]==[near,118,28,14][level],(country,level,counts)
-            cuff=ids[:[8,5,4,3][level]]
-            center=[sum(positions[k][j] for k in cuff)/len(cuff) for j in range(3)]
-            assert math.dist(center,wrists[side])<1e-6
+            if level<2:
+                # A solid-angle test checks the actual 3D wrist inside the closed hand.
+                local=[face for face in faces if face[0] in hand_ids[bone]]
+                assert len(ids)*2-len(local)==4
+                oriented=Counter((i,j) for face in local for i,j in zip(face,face[1:]+face[:1]))
+                assert all(oriented[b,a]==n==1 for (a,b),n in oriented.items())
+                def dot(a,b):
+                    return sum(x*y for x,y in zip(a,b))
+                def radial(k):
+                    p=positions[k]
+                    r=math.dist(p,wrists[side])
+                    assert r>.007
+                    return [(a-b)/r for a,b in zip(p,wrists[side])]
+                angle=0
+                for face in local:
+                    a,b,c=map(radial,face)
+                    triple=sum(a[i]*(b[(i+1)%3]*c[(i+2)%3]-b[(i+2)%3]*c[(i+1)%3]) for i in range(3))
+                    angle+=2*math.atan2(triple,1+dot(a,b)+dot(b,c)+dot(c,a))
+                assert abs(angle-4*math.pi)<1e-6,(country,side,level,angle)
+            else:
+                cuff=ids[:[4,3][level-2]]
+                center=[sum(positions[k][j] for k in cuff)/len(cuff) for j in range(3)]
+                assert math.dist(center,wrists[side])<1e-6
             for k in ids:
                 assert all(.0<x<1. for x in uv[k])
                 assert math.dist(positions[k],wrists[side])<.14

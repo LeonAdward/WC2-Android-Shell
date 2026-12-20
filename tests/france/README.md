@@ -108,3 +108,46 @@ fr 3 1492 2076 84128
 * 2 3040 2605 161604
 * 3 1324 1241 71052
 ```
+
+### Continuous palm, finger webs and rounded grips (Grip10)
+
+For seven rigs the near and middle distance meshes have one connected hand surface per wrist. Each surface follows the previously fitted grip and blends the metacarpal arch, heel, thumb pad and digits. The wrist landmark lies inside the rounded heel. The QA check measures its winding number, edge pairing and Euler characteristic. The two coarsest meshes retain the existing wrist rings and silhouettes. The French meshes keep their original UVs and topology at every level with localized corrections for self-crossings.
+
+The offline check tested strict edge crossings on the rebuilt hands after welding UV seams. This does not certify separation between a hand and the gun or sleeve. Use stock0 to compare the trigger and support hands at idle, in stride and when firing.
+
+Geometry by country, level, vertices, triangles and bytes
+
+```
+de 0 5640 8473 321652
+de 1 4005 5554 225656
+de 2 2209 2739 122560
+de 3 1151 1171 62368
+gb 0 8082 13241 467436
+gb 1 3676 5364 208688
+gb 2 1962 2597 109812
+gb 3 964 1251 53832
+ru 0 9666 13346 544100
+ru 1 4855 5423 265632
+ru 2 2911 2668 155792
+ru 3 1186 1123 63720
+fr 0 15297 23238 873740
+fr 1 6281 10145 362412
+fr 2 3023 4378 171428
+fr 3 1492 2076 84128
+* 0 9589 12599 535920
+* 1 4962 5197 269412
+* 2 3040 2605 161604
+* 3 1324 1241 71052
+am 0 8151 13076 469760
+am 1 3706 5188 209072
+am 2 2066 2487 114144
+am 3 1025 982 55148
+cn 0 11184 13663 618846
+cn 1 5309 5499 287862
+cn 2 3192 2739 169686
+cn 3 1601 1458 85632
+ja 0 4067 5952 231004
+ja 1 2819 3580 156868
+ja 2 1911 2094 104368
+ja 3 1070 955 57164
+```
