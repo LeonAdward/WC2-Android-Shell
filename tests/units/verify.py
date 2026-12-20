@@ -27,3 +27,11 @@ with zipfile.ZipFile(here/'geometry.zip') as z:
             assert digest(tri)==d[key]
             (root/'tri'/(f+ext)).write_bytes(tri)
 print('Gradle overlay, base preservation, Grip10 and geometry digests passed')
+
+# Supply a short neutral sample for the fixture-only APK. The game supplies
+# its own exp.wav. Missing or incorrect paths still fail the HTTP checks.
+import wave
+(root/'wc2').mkdir(exist_ok=True)
+with wave.open(str(root/'wc2'/'exp.wav'),'wb') as out:
+    out.setparams((1,2,8000,0,'NONE',''))
+    out.writeframes(bytes(800))
