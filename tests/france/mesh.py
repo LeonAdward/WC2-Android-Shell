@@ -10,8 +10,8 @@ model=manifest['models'][manifest['mapping']['infantry'][country]]
 row,texture_area,parts,budgets={
     'fr':(320,2048*1024,2,[(15297,23238,873740),(6281,10145,362412),
                            (3023,4378,171428),(1492,2076,84128)]),
-    'de':(128,512*512,4,[(6086,8505,343252),(4474,5686,248962),
-                         (2560,2825,139924),(1423,1294,76160)])
+    'de':(128,512*512,4,[(6024,8494,340212),(4367,5630,243490),
+                         (2484,2820,136244),(1349,1283,72544)])
 }[country]
 # Finger topology varies by distance. Pin the complete original hand sections.
 german_hands=[
@@ -55,6 +55,21 @@ def check_sleeves(level, positions, weights, uv, faces):
         assert len(graph)-len(edges)//2+sum(bands.values())==2
         print('LOD',level,'arm',bone,'one closed sleeve, faces',sum(bands.values()))
 
+def check_equipment(level,weights,uv,faces):
+    # The third influence is a zero-weight material marker on new field gear.
+    marked=[b<6 and c==46 and d==128 for a,b,c,d in weights]
+    count=0
+    for face in faces:
+        if not any(marked[i] for i in face):
+            continue
+        assert all(marked[i] for i in face)
+        a,b,c=[uv[i] for i in face]
+        area=abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))*texture_area
+        assert area>.002,(level,face,'equipment UV')
+        count+=1
+    assert count==[592,544,390,56][level]
+    print('German kit faces',count)
+
 for level,info in enumerate([model,*model['lods'][1:]]):
     buf=(root/info['bin']).read_bytes()
     # Budgets are for the previous uniform, including its hand submesh.
@@ -79,6 +94,8 @@ for level,info in enumerate([model,*model['lods'][1:]]):
         nt+=len(faces)
         if part==0:
             check_sleeves(level,positions,weights,uv,faces)
+            if country=="de":
+                check_equipment(level,weights,uv,faces)
     assert offset==len(buf)
     assert nv<=max_vertices and nt<=max_faces
     print(country,"LOD",level,nv,"vertices",nt,"faces",len(buf),"bytes")

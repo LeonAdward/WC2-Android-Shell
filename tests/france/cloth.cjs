@@ -48,10 +48,13 @@ function skin({p,weights},pose){
 }
 const motions=[{},...cycle(120,1),...cycle(48,1,true),...['fire','hit','victory','death'].flatMap(
  action=>Array.from({length:action==='fire'?61:13},(_,i)=>({action,t:i/(action==='fire'?60:12)})))];
-function inspectSleeve(name,faces){
- assert(faces.length>=(key===m.mapping.infantry.de?100:121));
+const german=key===m.mapping.infantry.de;
+const legMotions=[...motions,...samples,...[-.12,.12].flatMap(slope=>
+ cycle(80,1).map(o=>({...o,slope,ground:(x,z)=>x*slope+.05*z})))];
+function inspectShell(name,faces,options,minFaces){
+ assert(faces.length>=minFaces);
  const verts=new Set(faces.flat());
- for(const opt of motions){
+ for(const opt of options){
   const pose=WC2Infantry.pose(rig,opt);
   for(const v of verts)v.skinned=skin(v,pose);
   const sorted=faces.map(f=>{
@@ -65,11 +68,11 @@ function inspectSleeve(name,faces){
     if(t[0]>b[3])break;
     if(b[1]>t[4]||b[2]>t[5]||t[1]>b[4]||t[2]>b[5])continue;
     if(ids.some(id=>keys.includes(id)))continue;
-    if(crosses(tri,other)||crosses(other,tri))throw Error(name+' sleeve intersection '+JSON.stringify(opt));
+    if(crosses(tri,other)||crosses(other,tri))throw Error(name+' self-intersection '+JSON.stringify(opt));
    }
   }
  }
- console.log(name,'sleeve faces',faces.length,'passed',motions.length,'poses');
+ console.log(name,'faces',faces.length,'passed',options.length,'poses');
 }
 for(const info of [model,...model.lods.slice(1)]){
  const buf=fs.readFileSync(base+info.bin), n=buf.readUInt32LE(20);
@@ -84,16 +87,19 @@ for(const info of [model,...model.lods.slice(1)]){
   const leg=weights.reduce((a,[id,w])=>a+(id>=14&&id<=21?w:0),0);
   const arm=[6,10].find(k=>raw[2]===0&&raw[3]===0&&(
     (ids[0]===k&&[k-1,k+1].includes(ids[1]))||(ids[0]===k+1&&ids[1]===k+2)));
-  return {p,weights,coat,leg,arm,id:p.join(',')};
+  const pant=german&&!coat&&[14,18].includes(ids[0])&&ids[1]===ids[0]+1?ids[0]:0;
+  return {p,weights,coat,leg,arm,pant,id:p.join(',')};
  });
- const coat=[], legs=[], sleeves={6:[],10:[]};
+ const coat=[], legs=[], sleeves={6:[],10:[]},pantLegs={14:[],18:[]};
  for(let i=0;i<buf.readUInt32LE(24);i+=3){
   const face=[0,1,2].map(j=>vertices[buf.readUInt16LE(start+48*n+2*(i+j))]);
   if(face[0].arm && face.every(v=>v.arm===face[0].arm))sleeves[face[0].arm].push(face);
+  if(face[0].pant && face.every(v=>v.pant===face[0].pant))pantLegs[face[0].pant].push(face);
   if(face.every(v=>v.coat))coat.push(face);
   else if(face.every(v=>!v.coat)&&face.reduce((a,v)=>a+v.leg,0)>.9&&face.some(v=>v.p[1]>.24))legs.push(face);
  }
- for(const [k,faces] of Object.entries(sleeves))inspectSleeve(info.bin+' arm '+k,faces);
+ for(const [k,faces] of Object.entries(sleeves))inspectShell(info.bin+' sleeve '+k,faces,motions,german?100:121);
+ if(german)for(const [k,faces] of Object.entries(pantLegs))inspectShell(info.bin+' trouser leg '+k,faces,legMotions,50);
  assert(coat.length>=80&&legs.length>20);
  const used=new Set([...coat.flat(),...legs.flat()]);
  const ready=face=>{const tri=face.map(v=>v.skinned);return {tri,b:bounds(tri)}};
