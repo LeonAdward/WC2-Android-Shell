@@ -2,7 +2,7 @@
 
 [Download the cumulative overlay](overlay.zip). Use the unpacked WC2 Babylon 7 GUI game assets as the base. Back up the original files and merge the archive at the parent of assets. This is a resource update for a build, not an installer for a signed APK.
 
-The branch workflow installs the archive over the original texture fixtures. It checks the engine hash, mesh topology, pose and damage timing. It then renders the installed WS2B meshes in Chrome with Babylon.js and the game skinning shader. Download france-render from the workflow run to inspect the 62 PNGs. The close-ups deliberately magnify distant levels of detail to expose missing fingers. At distance only idle units use the static palette in these views. This harness does not measure Android frame times.
+The branch workflow installs the archive over the original texture fixtures. It checks the engine hash, mesh topology, pose and damage timing. It then renders the installed WS2B meshes in Chrome with Babylon.js and the game skinning shader. Download france-render from the workflow run to inspect the 65 PNGs. The close-ups deliberately magnify distant levels of detail to expose missing fingers. At distance only idle units use the static palette in these views. This harness does not measure Android frame times.
 
 The rebuild0 sheet shows the new French uniform at rest, running and aiming from two sides. Both coat panels use the original fabric atlas. The front bends with the leading thigh and the rear moves on two auxiliary bones. The French variant also changes helmet scale, shoulder profile, low ready position, running lean and foot roll.
 
@@ -57,4 +57,25 @@ ja 0 (4247, 5993, 239888) -> 4062 5696 229228
 ja 1 (2936, 3601, 162610) -> 2891 3579 160318
 ja 2 (2040, 2232, 111388) -> 1940 2098 105784
 ja 3 (1148, 1031, 61364) -> 1083 957 57800
+```
+
+### Grip geometry for AM, CN and JA
+
+The stock0 sheets follow the wrist bones through idle, run and fire. The top row shows the trigger hand and the bottom row shows the supporting hand. The opposite camera on the firing frame checks the wrap around the fore-end. The L0 and L1 hands have individual digits, while L2 and L3 retain a simplified grasp silhouette. The wrist ring, closed edge counts and hand extents are checked on each mesh. The checks do not certify that all fingers remain clear of the stock in every frame. The trigger hand moves during the existing reload.
+
+Updated geometry by country and level, in vertices, triangles and bytes
+
+```
+am 0 8171 13076 470720
+am 1 3726 5188 210032
+am 2 2066 2487 114144
+am 3 1025 982 55148
+cn 0 11204 13663 619806
+cn 1 5329 5499 288822
+cn 2 3192 2739 169686
+cn 3 1601 1458 85632
+ja 0 4087 5952 231964
+ja 1 2839 3580 157828
+ja 2 1911 2094 104368
+ja 3 1070 955 57164
 ```

@@ -121,6 +121,7 @@ for level,info in enumerate([model,*model['lods'][1:]]):
     assert offset==len(buf)
     assert nv<=max_vertices and nt<=max_faces
     print(country,"LOD",level,nv,"vertices",nt,"faces",len(buf),"bytes")
+    hand_ids={8:set(),12:set()}
     counts=Counter()
     edges=Counter()
     for face in faces:
@@ -133,10 +134,25 @@ for level,info in enumerate([model,*model['lods'][1:]]):
         else:
             bones={int(weights[j][0]//2) for j in face}
         assert len(bones)==1
-        counts[bones.pop()]+=1
+        bone=bones.pop()
+        counts[bone]+=1
+        hand_ids[bone].update(face)
         for i,j in zip(face,face[1:]+face[:1]):
             edges[tuple(sorted((positions[i],positions[j])))]+=1
     assert set(counts)=={8,12} and min(counts.values())>=(120 if country=="fr" else [300,100,24,12][level]), (level,counts)
+    if country in ('am','cn','ja'):
+        # Every closed section is attached to the correct hand bone. The
+        # first cross-section of each palm is centred on its wrist landmark.
+        assert all(n==2 for n in edges.values()),(country,level,'unsealed hand')
+        for side,bone in enumerate((8,12)):
+            ids=sorted(hand_ids[bone])
+            assert counts[bone]==[552,118,28,14][level],(country,level,counts)
+            cuff=ids[:[8,5,4,3][level]]
+            center=[sum(positions[k][j] for k in cuff)/len(cuff) for j in range(3)]
+            assert math.dist(center,wrists[side])<1e-6
+            for k in ids:
+                assert all(.0<x<1. for x in uv[k])
+                assert math.dist(positions[k],wrists[side])<.14
     if country=="fr":
         assert all(n==2 for n in edges.values()),level
     print(country,'LOD',level,'triangles by hand',dict(counts))
