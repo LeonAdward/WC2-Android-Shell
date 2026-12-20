@@ -12,12 +12,8 @@ def viewer(s):
     return global.WC2UnitAttacks.duration(this,source,uid);
    }
    faceMapAttack(source,target,uid=null){''')
-    s=update(s,'    const heading=-Math.atan2(dz,dx);\n    this._unitHeadings.set(unit.uid,heading);','''    const actor=this.meshes.get(source.id)?.unit;
-    const rear=actor?._wc2UnitUid===unit.uid&&global.WC2AttackMounts[actor._wc2ModelTargetFile]?.reverse;
-    const heading=-Math.atan2(dz,dx)+(rear?Math.PI:0);
-    this._unitHeadings.set(unit.uid,heading);''')
     s=update(s,"    if(unit.type==='infantry'){\n     const height=",'''    if(this.unitAttackDuration(source,unit.uid)){
-     if(!global.WC2UnitAttacks.ground(this,source,unit,to,target))return false;
+     if(!global.WC2UnitAttacks.ground(this,source,unit,target))return false;
      if(unit.type==='submarine')this.playSubmarineAttack(unit.uid);
     }else if(unit.type==='infantry'&&!source.sea){
      const height=''')
@@ -29,6 +25,9 @@ def viewer(s):
     s=update(s,'    if(b._aiFastForwarding)return;\n    // The pause','    if(b._aiFastForwarding){global.WC2UnitAttacks.clear(this);return;}\n    // The pause')
     s=update(s,'(this._transitVisual?.unit?._wc2VehicleMotion?.bytes||0);','''(this._transitVisual?.unit?._wc2VehicleMotion?.bytes||0)+
      (this._unitAttacks?.size?Array.from(this._unitAttacks.values()).reduce((n,c)=>n+(c.motion?.bytes||0),0):0);''')
+    s=update(s,"const height=this.areaHeight(target)+.045+(target.sea ? .35 : .61);", "const point=global.WC2UnitAttacks.aim(this,target,root?.position);")
+    s=update(s,"'fire',.96,[to.x,height,to.z]", "'fire',.96,point.asArray()")
+    s=update(s,"const animated=!!(this._unitAttacks?.size||","const animated=!!(this._unitImpacts?.size||this._unitAttacks?.size||")
     return s
 def battle(s):
     s=update(s,"  if(unit?.type!=='infantry'||source?.sea||!target||this._aiFastForwarding||","  if(!unit||!target||this._aiFastForwarding||")
@@ -41,6 +40,18 @@ def battle(s):
       pending.push({...phase,turnDefender:false,dueAt:now+ms});""")
     s=s.replace("if(unit.type==='submarine')global.WC2Babylon3D?.playSubmarineAttack?.(unit.uid);","if(!played&&unit.type==='submarine')global.WC2Babylon3D?.playSubmarineAttack?.(unit.uid);")
     s=s.replace("if(attackingUnit?.type==='submarine'&&!this._aiFastForwarding)","if(!played&&attackingUnit?.type==='submarine'&&!this._aiFastForwarding)")
+    # Flush the final projectile before game.apply can recycle an occupied tile.
+    s=update(s,"  if(!this.destroyed)pending.commit(true);","""  if(!this.destroyed){
+   const v=global.WC2Babylon3D;
+   if(v?.battle===this&&v._unitAttacks?.size)global.WC2UnitAttacks.tick(v,performance.now());
+   pending.commit(true);
+  }""")
+    # Timed shots own their hit effects, even when the hit destroys the target.
+    s=update(s,"if(!played&&viewer?.active&&viewer.battle===this)viewer.faceMapAttack?.(source,target,attackerUid);",
+        "const shown=played||(viewer?.active&&viewer.battle===this&&viewer.faceMapAttack?.(source,target,attackerUid));")
+    s=update(s,"targetKilled:result.targetKilled},withExplosion);","targetKilled:result.targetKilled},withExplosion&&!shown);")
+    s=update(s,"pending.push({...phase,turnDefender:false,dueAt:now+ms});","pending.push({...phase,turnDefender:false,withExplosion:false,dueAt:now+ms});")
+    s=update(s,"// CFight::RenderAttackResults: always play the ORIGINAL big-map explosion.","// A timed shot already supplies its own impact.")
     return s
 def air(s):
     s=update(s,' const country=this.battle.game.currentCountry||this.battle.game.player;', ''' const origin=this.battle.game.areas[entry.callbacks?.sourceId];
@@ -55,16 +66,61 @@ def air(s):
     s=update(s,'startY:entry.sortie?(release||this._airVisuals.get(entry).position).y:ground+.59','startY:release?.y??(entry.sortie?this._airVisuals.get(entry).position.y:ground+.59)')
     for a in 'xz':
         s=update(s,'start'+a.upper()+':entry.sortie?(release||this._airVisuals.get(entry).position).'+a+':undefined','start'+a.upper()+':release?.'+a+'??(entry.sortie?this._airVisuals.get(entry).position.'+a+':undefined)')
+    s=update(s,'  entry.bombs??=[];', """  const hit=entry._contact=global.WC2UnitAttacks.aim(this,this.battle.game.areas[entry.areaId]);
+  entry.bombs??=[];""")
+    s=update(s,'x:entry.target[0]*(entry.sortie?.scale||.012),z:entry.target[1]*(entry.sortie?.scale||.012),','x:hit.x,z:hit.z,')
+    s=update(s,'endY:ground+.125','endY:hit.y')
+    s=update(s,'m[o+12]=sp.x*(entry.sortie?.scale||.012)+rx*dx+ux*dy;',"""const hit=entry._contact,scale=entry.sortie?.scale||.012;
+   m[o+12]=(hit?.x??entry.target[0]*scale)+(sp.x-entry.target[0])*scale+rx*dx+ux*dy;""")
+    s=update(s,'m[o+13]=ground+Math.max(.03,','m[o+13]=(hit?.y??ground)+Math.max(hit?0:.03,')
+    s=update(s,'m[o+14]=entry.target[1]*(entry.sortie?.scale||.012)+','m[o+14]=(hit?.z??entry.target[1]*scale)+')
     return s
+
+def cards(s):
+    return update(s,"this.spawnNativeAirImpact(a,'effect_airstrike.xml',x,y);",
+        "if(!a._airImpacts)this.spawnNativeAirImpact(a,'effect_airstrike.xml',x,y);")
+
+def forward_launcher(blob):
+    # WS2B v1. Move the whole turntable to the forward edge of the flat
+    # deck and yaw it 180 degrees. The cab, wheels and track UVs stay put.
+    import struct
+    if hashlib.sha256(blob).hexdigest()!='394c41d27b478669fd00f5048019caa853154dde21955cd6a47681c5d120e353':
+        raise ValueError('Unrecognised Panzerwerfer mesh')
+    data=bytearray(blob)
+    offset=16
+    for part in range(8):
+        name,width,n,k=struct.unpack_from('<HHII',data,offset)
+        offset=(offset+12+name+3)&~3
+        mask=[]
+        for i in range(n):
+            pos=offset+12*i
+            x,y,z=struct.unpack_from('<fff',data,pos)
+            selected=part==2 or (part==0 and y>.347 and x<-.14 and abs(z)<.132)
+            mask.append(selected)
+            if selected:
+                struct.pack_into('<fff',data,pos,-.45-x,y,-z)
+                normal=pos+12*n
+                nx,ny,nz=struct.unpack_from('<fff',data,normal)
+                struct.pack_into('<fff',data,normal,-nx,ny,-nz)
+        assert sum(mask)=={0:525,2:396}.get(part,0)
+        offset+=32*n
+        for a,b,c in struct.iter_unpack('<'+('H' if width==2 else 'I')*3,data[offset:offset+width*k]):
+            assert mask[a]==mask[b]==mask[c], 'split triangle'
+        offset+=width*k
+    assert offset==len(data)
+    return data
+
 def main(apk,grip,dest):
     assert hashlib.sha256(Path(grip).read_bytes()).hexdigest()=='b2cc0ef6fdc35df54448d336aaa3d847f24340e1ed9ea39ccdd52cf1b93cccb1'
     with zipfile.ZipFile(apk) as base,zipfile.ZipFile(grip) as patch:
         code=('ai_strategy_planner.js babylon-gui-license.md babylon.gui.min.js babylon_hud.js background_resources.js conquest_preload.js conquest_ui.js gamecore.js native_cards_v25.js native_carrier_v25.js native_save_ui.js original_map_loader.js port.js rts_air_visuals.js wc2_map_symbols.js xml_loader.js').split()
         assets={'Code/'+n:read(base,'Code/'+n) for n in code}
         assets.update({n[7:]:patch.read(n) for n in patch.namelist()})
-        for n,func in [('babylon_battle3d.js',viewer),('battleui.js',battle),('rts_air_visuals.js',air)]:
+        for n,func in [('babylon_battle3d.js',viewer),('battleui.js',battle),('rts_air_visuals.js',air),('native_cards_v25.js',cards)]:
             path='Code/'+n
             assets[path]=func(assets[path].decode()).encode()
+        launcher='wc2-static/imported/wc2uv3_panzerwerfer_42.lod0.bin'
+        assets[launcher]=forward_launcher(read(base,launcher))
         html=assets['index.html'].decode()
         marker='<script src="Code/babylon_battle3d.js" defer></script>'
         tags=''

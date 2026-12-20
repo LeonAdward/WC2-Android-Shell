@@ -26,15 +26,15 @@ async function checkUnit(file,info){
  scene.ambientColor=new B.Color3(.32,.32,.32);
  const camera=new B.FreeCamera('side',new V(1.65,sea?1.9:1.26,-4.8),scene);
  const center=plane?.7:sea?.14:.33;
- camera.setTarget(new V(.24,center,0));
+ camera.setTarget(new V(1.32,.53,0));
  camera.mode=B.Camera.ORTHOGRAPHIC_CAMERA;
- camera.orthoLeft=-1.16;camera.orthoRight=1.16;camera.orthoBottom=-.645;camera.orthoTop=.645;
+ camera.orthoLeft=-2.13;camera.orthoRight=2.13;camera.orthoBottom=-1.183;camera.orthoTop=1.183;
  const sky=new B.HemisphericLight('fill',new V(0,1,0),scene);sky.intensity=.56;
  const sun=new B.DirectionalLight('sun',new V(.8,-1,.42),scene);sun.intensity=.64;
  const root=new B.TransformNode('unit',scene);
  root._wc2UnitUid=17;root._wc2ModelTargetFile=file;root._wc2ConvertedFile=file;
  root._wc2LegacyParts=[];root.position.y=plane?.65:0;
- if(spec.reverse)root.rotation.y=Math.PI;
+ check(!spec.reverse,'hull reversed');
  const unit={uid:17,type:kind==='transportship'?'infantry':kind};
  const from={id:1,army:[0,0],armies:[unit],sea},to={id:2,army:[160,0],armies:[{uid:19,type:'tank'}],sea};
  const battle=Object.create(WC2Battle.prototype);
@@ -42,7 +42,7 @@ async function checkUnit(file,info){
  const model={key:file,lodLevel:info.level,scene,bytes:0,parts:[]};
  Object.assign(viewer,{scene,battle,active:true,engine,camera,meshes:new Map([[1,{unit:root}]]),
   _importedStaticModels:new Map([[file,model]]),_unitHeadings:new Map(),isStrategicOverview:()=>false,
-  staticUnitAnchor:a=>({x:a.id===1?0:1.38,z:0}),areaHeight:()=>0,applyGroundSlope(){},
+  staticUnitAnchor:a=>({x:a.id===1?0:2.64,z:0}),areaHeight:()=>0,applyGroundSlope(){},
   v7GpuBudgetSnapshot:()=>({totalUsed:0,totalBudget:2**30}),ensureImportedUnitRoot(){}});
  const mat=new B.StandardMaterial('inspection',scene);
  mat.diffuseColor=sea||plane?new B.Color3(.52,.65,.73):new B.Color3(.55,.58,.39);
@@ -50,6 +50,23 @@ async function checkUnit(file,info){
  const buf=await (await fetch('tri/'+file+(info.near?'.near':'')+'.tri')).arrayBuffer();
  const [n,k]=new Uint32Array(buf,0,2);
  const p=new Float32Array(buf,8,n*3),tri=new (n<65536?Uint16Array:Uint32Array)(buf,8+12*n,k);
+ if(file==='panzerwerfer_42.glb'){
+  const raw=await (await fetch('wc2-static/imported/wc2uv3_panzerwerfer_42.lod0.bin')).arrayBuffer();
+  const pts=[],faces=[];
+  for(const part of viewer.readWC2StaticBinary(raw,8)){
+   const start=pts.length/3;
+   for(const i of part.indices)faces.push(start+i);
+   pts.push(...part.positions);
+  }
+  check(faces.length===tri.length,'launcher topology');
+  const weld=new Map();
+  for(let i=0;i<faces.length;i++){
+   const src=faces[i]*3,dst=tri[i]*3;
+   if(weld.has(dst))check(V.Distance(V.FromArray(pts,src),V.FromArray(p,dst))<.0001,'split surface');
+   p.set(pts.slice(src,src+3),dst);weld.set(dst,1);
+  }
+  check(spec.ports.every(port=>port[0]>0&&pts.some((x,i)=>i%3===0&&V.Distance(V.FromArray(pts,i),V.FromArray(port).scale(.001))<.016)),'rear launcher');
+ }
  const normals=[];B.VertexData.ComputeNormals(p,tri,normals);
  const mesh=new B.Mesh(file,scene);mesh.setVerticesData('position',p);mesh.setVerticesData('normal',normals);
  mesh.setIndices(tri);mesh.material=mat;mesh.parent=root;mesh.renderingGroupId=1;
@@ -57,7 +74,7 @@ async function checkUnit(file,info){
  model.parts.push({name:'part0',sourceGeometry:mesh.geometry,material:mat});
  const twin=mesh.createInstance('shared-control');twin.position.x=10;
  const untouched=p.slice(),original=root.computeWorldMatrix(true).clone();
- const entry={id:kind==='fighter'?10:kind==='transportplane'?12:11,areaId:2,target:[112,0],
+ const entry={id:kind==='fighter'?10:kind==='transportplane'?12:11,areaId:2,target:[220,0],
    callbacks:{sourceId:1,unitUid:17},layer:{isDisposed:()=>false},ready:true,planeX:0,planeY:0,arrived:true,
    fireCount:1,effectTimer:50,departureDeck:deck?{y:.1}:null};
  await scene.whenReadyAsync();
@@ -80,6 +97,19 @@ async function checkUnit(file,info){
    dx:1,dy:0,offset:0,slope:0,curvature:0,outDistance:165,turnDistance:180,finalApproach:50,totalDistance:560};
   entry.speed=140;
  }
+ const enemy=new B.TransformNode('enemy',scene);
+ const targetFile=kind==='submarine'?'rts_n02_destroyer.glb':'panzer_iv.glb';
+ enemy.position.set(2.64,kind==='submarine'?0:.064,0);enemy.rotation.y=2.86;
+ enemy._wc2UnitUid=19;enemy._wc2ModelTargetFile=targetFile;enemy._wc2ConvertedFile='enemy';
+ const body=new B.Mesh('defender',scene);
+ const raw=await (await fetch('tri/'+targetFile+'.tri')).arrayBuffer();
+ const [count,len]=new Uint32Array(raw,0,2);
+ const xyz=new Float32Array(raw,8,count*3),ids=new (count<65536?Uint16Array:Uint32Array)(raw,8+12*count,len);
+ const normal=[];B.VertexData.ComputeNormals(xyz,ids,normal);
+ body.setVerticesData('position',xyz);body.setVerticesData('normal',normal);body.setIndices(ids);body.material=mat;
+ body.parent=enemy;body.renderingGroupId=1;
+ viewer.meshes.set(2,{unit:enemy});
+ viewer._importedStaticModels.set('enemy',{parts:[{sourceGeometry:body.geometry}]});
  const frames=[];
  async function draw(){
   scene.render();await scene.whenReadyAsync();scene.render();
@@ -116,7 +146,33 @@ async function checkUnit(file,info){
  if(kind==='bomber'){entry.effectTimer=8;viewer.updateAirCardBombDrop(entry);}
  if(c.shots[0].tracer)check(c.shots.some(s=>s.tracer.isVisible),'missing projectile');
  await draw();
+ if(c.shots[0].tracer||kind==='bomber'){
+  const point=c.target||entry._contact;
+  const local=V.TransformCoordinates(point,enemy.computeWorldMatrix(true).clone().invert());
+  let dist=Infinity;
+  for(let i=0;i<len;i+=3){
+   const nearest=new V();
+   B.Vector3.ProjectOnTriangleToRef(local.scale(1000),...[0,1,2].map(j=>V.FromArray(xyz,ids[i+j]*3).scale(1000)),nearest);
+   dist=Math.min(dist,V.Distance(nearest.scale(.001),local));
+  }
+  check(dist<.001,'off hull '+dist+local.toString());
+  if(kind==='bomber'){
+   entry.effectTimer=0;viewer.updateAirCardBombDrop(entry);
+   check(V.Distance(entry.bombs[0].mesh.position,point)<.001,'bomb missed');
+  }
+ }
  api.tick(viewer,t+c.style[1]+1);
+ if(c.shots[0].tracer){
+  const shell=kind==='panzer'?!!spec.cannon:!['fighter','transportship'].includes(kind);
+  for(const shot of c.shots){
+   check(shot.hit?.blast===shell&&!!shot.hit.flame===shell,'wrong munition');
+   check(V.Distance(shot.hit.core.position,c.target)<.001,'displaced hit');
+  }
+ }
+ api.tick(viewer,t+c.style[1]+34);
+ await draw();
+ api.tick(viewer,t+c.style[1]+500);
+ check(!viewer._unitImpacts?.size,'impact leaked');
  check(!viewer._unitAttacks.size&&!root._wc2VehicleMotion&&c.fx.every(m=>m.isDisposed()),'leaked animation');
  check(root.getPivotMatrix().isIdentity()&&mesh.isVisible,'pose not restored');
  if(!plane&&!deck){

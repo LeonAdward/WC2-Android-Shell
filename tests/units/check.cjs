@@ -23,7 +23,7 @@ const {chromium}=require('playwright-core'),fs=require('fs'),assert=require('nod
     const {frames,...result}=await page.evaluate(params=>checkUnit(...params),[file,version]);
     assert.deepEqual(errors,[]);
     const key=label+(near?'-near':'');
-    assert.equal(frames.length,3);
+    assert.equal(frames.length,4);
     frames.forEach((png,j)=>{
      const buffer=Buffer.from(png,'base64');assert(buffer.length>2200);
      fs.writeFileSync('renders/'+key+'-'+j+'.png',buffer);
@@ -33,6 +33,6 @@ const {chromium}=require('playwright-core'),fs=require('fs'),assert=require('nod
    }
   }
   fs.writeFileSync('renders/summary.json',JSON.stringify(results,null,2));
-  console.log('PASS',results.length,'mesh variants',results.length*3,'WebGL frames');
+  console.log('PASS',results.length,'mesh variants',results.length*4,'WebGL frames');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
