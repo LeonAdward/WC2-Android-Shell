@@ -1,0 +1,130 @@
+<!doctype html><meta charset="utf-8"><title>WC2 · Model motion test</title>
+<style>*{margin:0}canvas{display:block;width:540px;height:300px}</style>
+<canvas id="screen" width="540" height="300"></canvas>
+<script>window.WC2Hud={ArtCache:{registerImageCacheProvider(){}}};</script>
+<script src="Code/babylon.js"></script>
+<script src="Code/battleui.js"></script>
+<script src="Code/infantry_data.js"></script>
+<script src="Code/infantry.js"></script>
+<script src="Code/attack_mounts.js"></script>
+<script src="Code/unit_attacks.js"></script>
+<script src="Code/babylon_battle3d.js"></script>
+<script src="Code/rts_air_visuals.js"></script>
+<script>
+'use strict';
+const B=BABYLON,V=B.Vector3,api=WC2UnitAttacks,viewer=WC2Babylon3D;
+const engine=new B.Engine(document.getElementById('screen'),true,{preserveDrawingBuffer:true});
+function check(ok,why){if(!ok)throw Error(why);}
+async function checkUnit(file,info){
+ const spec=WC2AttackMounts[file],kind=info.kind;
+ check(spec?.kind===kind,'missing mount '+file);
+ const sea=['destroyer','cruiser','battleship','submarine','aircraftcarrier','transportship'].includes(kind);
+ const plane=['fighter','bomber','transportplane'].includes(kind);
+ const deck=kind==='aircraftcarrier';
+ const scene=new B.Scene(engine);
+ scene.clearColor=new B.Color4(.086,.131,.164,1);
+ scene.ambientColor=new B.Color3(.32,.32,.32);
+ const camera=new B.FreeCamera('side',new V(1.65,sea?1.9:1.26,-4.8),scene);
+ const center=plane?.7:sea?.14:.33;
+ camera.setTarget(new V(.24,center,0));
+ camera.mode=B.Camera.ORTHOGRAPHIC_CAMERA;
+ camera.orthoLeft=-1.16;camera.orthoRight=1.16;camera.orthoBottom=-.645;camera.orthoTop=.645;
+ const sky=new B.HemisphericLight('fill',new V(0,1,0),scene);sky.intensity=.56;
+ const sun=new B.DirectionalLight('sun',new V(.8,-1,.42),scene);sun.intensity=.64;
+ const root=new B.TransformNode('unit',scene);
+ root._wc2UnitUid=17;root._wc2ModelTargetFile=file;root._wc2ConvertedFile=file;
+ root._wc2LegacyParts=[];root.position.y=plane?.65:0;
+ if(spec.reverse)root.rotation.y=Math.PI;
+ const unit={uid:17,type:kind==='transportship'?'infantry':kind};
+ const from={id:1,army:[0,0],armies:[unit],sea},to={id:2,army:[160,0],armies:[{uid:19,type:'tank'}],sea};
+ const battle=Object.create(WC2Battle.prototype);
+ battle.game={areas:{1:from,2:to}};
+ const model={key:file,lodLevel:info.level,scene,bytes:0,parts:[]};
+ Object.assign(viewer,{scene,battle,active:true,engine,camera,meshes:new Map([[1,{unit:root}]]),
+  _importedStaticModels:new Map([[file,model]]),_unitHeadings:new Map(),isStrategicOverview:()=>false,
+  staticUnitAnchor:a=>({x:a.id===1?0:1.38,z:0}),areaHeight:()=>0,applyGroundSlope(){},
+  v7GpuBudgetSnapshot:()=>({totalUsed:0,totalBudget:2**30}),ensureImportedUnitRoot(){}});
+ const mat=new B.StandardMaterial('inspection',scene);
+ mat.diffuseColor=sea||plane?new B.Color3(.52,.65,.73):new B.Color3(.55,.58,.39);
+ mat.ambientColor=mat.diffuseColor;mat.specularColor=new B.Color3(.03,.035,.04);mat.backFaceCulling=false;mat.twoSidedLighting=true;
+ const buf=await (await fetch('tri/'+file+(info.near?'.near':'')+'.tri')).arrayBuffer();
+ const [n,k]=new Uint32Array(buf,0,2);
+ const p=new Float32Array(buf,8,n*3),tri=new (n<65536?Uint16Array:Uint32Array)(buf,8+12*n,k);
+ const normals=[];B.VertexData.ComputeNormals(p,tri,normals);
+ const mesh=new B.Mesh(file,scene);mesh.setVerticesData('position',p);mesh.setVerticesData('normal',normals);
+ mesh.setIndices(tri);mesh.material=mat;mesh.parent=root;mesh.renderingGroupId=1;
+ root._wc2LegacyParts.push(mesh);
+ model.parts.push({name:'part0',sourceGeometry:mesh.geometry,material:mat});
+ const twin=mesh.createInstance('shared-control');twin.position.x=10;
+ const untouched=p.slice(),original=root.computeWorldMatrix(true).clone();
+ const entry={id:kind==='fighter'?10:kind==='transportplane'?12:11,areaId:2,target:[112,0],
+   callbacks:{sourceId:1,unitUid:17},layer:{isDisposed:()=>false},ready:true,planeX:0,planeY:0,arrived:true,
+   fireCount:1,effectTimer:50,departureDeck:deck?{y:.1}:null};
+ await scene.whenReadyAsync();
+ let flying=root;
+ if(deck){
+  flying=new B.TransformNode('launch',scene);
+  flying._wc2ModelTargetFile=info.country==='ja'?'nakajima_ki-43_iii__64th_flight_regiment.glb':'rts_a02_fighter_improved.glb';
+  const data=await (await fetch('tri/'+flying._wc2ModelTargetFile+'.tri')).arrayBuffer();
+  const [vn,ni]=new Uint32Array(data,0,2);
+  const vertices=new Float32Array(data,8,vn*3),idx=new (vn<65536?Uint16Array:Uint32Array)(data,8+12*vn,ni);
+  const aircraft=new B.Mesh('carrier-fighter',scene),norm=[];
+  B.VertexData.ComputeNormals(vertices,idx,norm);
+  aircraft.setVerticesData('position',vertices);aircraft.setVerticesData('normal',norm);aircraft.setIndices(idx);
+  aircraft.parent=flying;aircraft.material=mat;aircraft.renderingGroupId=1;
+  const height=spec.ports[0][1]*.001;
+  flying.position.set(-.31,height,0);flying.scaling.setAll(.24);
+  entry.id=10;entry.fireCount=0;entry.planeX=-.31/.012;
+  entry.sortie={scale:.012,departureHeight:height,attackRise:.46,origin:[entry.planeX,0],length:112-entry.planeX,
+   approach(){},groundRoll:33,takeoffDistance:62,takeoffProfile:{climb:.85,pitch:.16,align:0},
+   dx:1,dy:0,offset:0,slope:0,curvature:0,outDistance:165,turnDistance:180,finalApproach:50,totalDistance:560};
+  entry.speed=140;
+ }
+ const frames=[];
+ async function draw(){
+  scene.render();await scene.whenReadyAsync();scene.render();
+  frames.push(engine.getRenderingCanvas().toDataURL('image/png').split(',')[1]);
+ }
+ await draw();
+ let commit=0;
+ if(plane||deck){
+
+  viewer._airVisuals=new Map([[entry,flying]]);
+  if(kind==='bomber')viewer.startAirCardBombDrop(entry);
+  viewer.updateAirCardModels();
+ }else{
+  check(battle.beginRifleVolley(from,to,unit,()=>commit++),'attack refused '+file);
+  check(!commit,'early damage');
+ }
+ const c=viewer._unitAttacks?.get(root);
+ check(c,'missing clip '+file);
+ const t=c.started;
+ if(deck){entry.planeX+=52;viewer.updateAirCardModels();}
+ const at=c.style[0]+(deck||kind==='bomber'||kind==='transportplane'?c.style[1]*.35:48);
+ api.tick(viewer,t+at);
+ check(!original.equalsWithEpsilon(root.computeWorldMatrix(true),.0001),'no motion');
+ if(spec.short?.[info.level]){
+  check(!c.tubes&&V.Distance(c.shots[0].port,V.FromArray(spec.short[info.level]).scale(.001))<1e-5,'wrong distant port');
+ }else check(!spec.tube||c.tubes?.length,'barrel missed '+file);
+ if(c.tubes)check(c.tubes.some(x=>x.indices.some(i=>x.data[i]!==x.base[i])),'no recoil');
+ check(twin.getVerticesData('position').every((x,i)=>x===untouched[i]),'shared geometry mutated');
+ if(c.shots[0].flash)check(c.shots[0].flash.isVisible,'missing muzzle');
+ if(kind==='bomber'){entry.effectTimer=30;viewer.updateAirCardBombDrop(entry);}
+ await draw();
+ if(deck){entry.planeX+=46;viewer.updateAirCardModels();}
+ api.tick(viewer,t+c.style[1]*.73);
+ if(kind==='bomber'){entry.effectTimer=8;viewer.updateAirCardBombDrop(entry);}
+ if(c.shots[0].tracer)check(c.shots.some(s=>s.tracer.isVisible),'missing projectile');
+ await draw();
+ api.tick(viewer,t+c.style[1]+1);
+ check(!viewer._unitAttacks.size&&!root._wc2VehicleMotion&&c.fx.every(m=>m.isDisposed()),'leaked animation');
+ check(root.getPivotMatrix().isIdentity()&&mesh.isVisible,'pose not restored');
+ if(!plane&&!deck){
+  battle._rifleVolley.dueAt=0;battle.tickMapAttackResults(.016);battle.finishRifleVolley();
+  check(commit===1,'commit count');
+ }
+ check(frames[0]!==frames[1]&&frames[1]!==frames[2],'static output');
+ scene.dispose();
+ return {frames,vertices:n,triangles:k/3,shots:c.shots.length,barrel:c.tubes?.length||0};
+}
+</script>

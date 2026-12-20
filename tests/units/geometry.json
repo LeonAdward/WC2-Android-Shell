@@ -1,0 +1,458 @@
+{
+  "rts_v01_armored_car.glb": {
+    "country": "*",
+    "kind": "panzer",
+    "level": 2,
+    "src": "rts_v01_armored_car.lod2.bin",
+    "sha256": "f088745f7afeb4a1ce2a73ede2d8806fc5bf16354f7f42fc7ea8514dfe05e58d",
+    "capture": "cfa490c5c75199b2657a295064f1e3e2cdc0275d26a48b7e5d6fc1d0974527bd",
+    "nearHash": "12c2fa31d4a583efdc9b21b73c7ee65bcbbf970e03c2def2d4325446bca7c7c6",
+    "nearSource": "9e4fbd191aea660a9e0846e693e0ebde1a319fe037e6b466abf6a48edf0b2be1"
+  },
+  "m8_greyhound.glb": {
+    "country": "am",
+    "kind": "panzer",
+    "level": 0,
+    "src": "wc2uv3_m8_greyhound.lod0.bin",
+    "sha256": "bb608e35fc9d2e17c8783881d58bbe8e6bebc7b128d721da29e9941ddf12392b",
+    "capture": "c096c37d56b765b57b8b1ef222ad0c8106c116011c21b8a99d3e404c77e23964"
+  },
+  "sd.kfz._222.glb": {
+    "country": "de",
+    "kind": "panzer",
+    "level": 2,
+    "src": "wc2uv3_sd.kfz._222.lod1.bin",
+    "sha256": "01efaf5e3109be55b6c03b83c87e9c74a576c53e2c18e2feb2f9dd60b555b2e8",
+    "capture": "98b25daacfcd8d22fe0c14cdb65d0543d8ca96d58d9735b7214afa86194b25d3",
+    "nearHash": "2b322ba9588ba6e497b3d41368cbc7feb42692c9911a4d890b65faa8ea3dda7c",
+    "nearSource": "ab4cee8dfc00e8f6a10518bc65795e0b992ba64922027e1b760ef0170cdb1096"
+  },
+  "humber_armoured_car_game-ready_asset.glb": {
+    "country": "gb",
+    "kind": "panzer",
+    "level": 1,
+    "src": "wc2uv3_humber_armoured_car_game-ready_asset.lod1.bin",
+    "sha256": "1067b35436f5061df1a1ea5b28149e15c1b913a7b93c6c42b5e1eaecbc5b4228",
+    "capture": "c56c020270e229524cd27e4ca7d8b7ac12780159e0d5bac16757769daff290f4",
+    "nearHash": "f6f3d307be7c8873297a32de3a7849d934bbb77a990f8102dd44a0b8c11a90be",
+    "nearSource": "59c4998578b7816e5ba8b7e0f85df614d3adc911672c1d34ba2142a5568ed36c"
+  },
+  "french_panhard_178.glb": {
+    "country": "fr",
+    "kind": "panzer",
+    "level": 0,
+    "src": "wc2uv3_french_panhard_178.lod0.bin",
+    "sha256": "9cacbf13438b82c32d861c776b5045b08493766a331588a91247b00020d06685",
+    "capture": "d24c301bc7af0d31c9dfe83dda90df3337db7c9cc4fc286b6f2c794928e14960"
+  },
+  "armored_car_ba-64.glb": {
+    "country": "ru",
+    "kind": "panzer",
+    "level": 2,
+    "src": "wc2uv3_armored_car_ba-64.lod1.bin",
+    "sha256": "6a0044e91f40aba258a02de12bcd078e947a2995689f943413a9618967252ccb",
+    "capture": "155a55527e64cbf17741c58be88305a27cebd0bb498e231d14be40775c45c598",
+    "nearHash": "870eb27177f593e378b906531b1abe6894e6b34a430f937cfcfbadf657ead807",
+    "nearSource": "095cce8b7c7e30fbf6d5e88bd91e83be331ef1252199a97d37190cfa7b334184"
+  },
+  "l333_tank.glb": {
+    "country": "it",
+    "kind": "panzer",
+    "level": 2,
+    "src": "wc2uv3_l333_tank.lod2.bin",
+    "sha256": "96bf72e4590c87394a711627c095e1f7048eb936e1b3ff080d3e8fcf9f2492e8",
+    "capture": "0e8361ce258f2fea8cf5ec53851ccd690b05c2b4e78514e39ce086482c5120b0",
+    "nearHash": "24458e2bb4a77307484b0b0ed79426ef7b4800c5a6e201cc1cd7c3ff1f79cf9a",
+    "nearSource": "e88b4a2e98e17b6bb42427164cde791d61e7c989e491d4db4f5a3a9f45bf6f34"
+  },
+  "type_92_chiyoda_outdated.glb": {
+    "country": "ja",
+    "kind": "panzer",
+    "level": 2,
+    "src": "wc2uv3_type_92_chiyoda_outdated.lod1.bin",
+    "sha256": "c885ef3b29c6093dc87c60b906a642d60f0d5dbb1097957f82e4baa91ee1560a",
+    "capture": "8f4d74f618b15ade843962ce89edced6c58f708d982049dc0ef722a5817fffba",
+    "nearHash": "490e458f171c844dfe84f901ff89eff0e77c190b95f42577733a7e1712781129",
+    "nearSource": "96379b6a586fff751b3325f3bf806672e1c942817fef03ee33464dc638c594e1"
+  },
+  "vickers_m1933.glb": {
+    "country": "ch",
+    "kind": "panzer",
+    "level": 2,
+    "src": "vickers_m1933_ch.lod2.bin",
+    "sha256": "5588daa1044831bc66b47f9ad2eeb51bc583288cd4cc82130ed8a3ecae5d83a7",
+    "capture": "3c1fa64f06841c7e0ff667fa7d1ebeb5f1df54eea39f6fba789e7018ee915f75",
+    "nearHash": "60ecbb510adf6c2126c14ba32dba394ae31fb924d7ac26497d7d736cc7306e9e",
+    "nearSource": "6e5cec8afe8069d03324d6bc4fe63756f72c9192b7872d5208db523a1cdb57c0"
+  },
+  "rts_t04_tank_improved.glb": {
+    "country": "*",
+    "kind": "tank",
+    "level": 2,
+    "src": "rts_t04_tank_improved.lod2.bin",
+    "sha256": "7b8da7a73d5f0cd5c35465da5f5ea871b51f2fb74e001d16cb6d30d7ecc03adc",
+    "capture": "e42b4b2b925a844a55d023715ab252ed23c61f2b21bc1fd669eab6c22fa4e8b8",
+    "nearHash": "75571537e1b68f3b82debda7343334e420d9ab205e5cc7bf8975af2593367784",
+    "nearSource": "729a04185c803ec136997e68b7a6b5d6a28f2bcd57892c3fac8a50f36b17d1aa"
+  },
+  "m4_sherman.glb": {
+    "country": "am",
+    "kind": "tank",
+    "level": 1,
+    "src": "wc2uv3_m4_sherman.lod1.bin",
+    "sha256": "df9cd4fd3e6a23c944fe5ae104a18d4d2bf025167ecf0eb98d79ad57b3144b8a",
+    "capture": "f921577271e58f02b5fa126a76be1df8184ad0291e94a5698ed6de2eecc559d9",
+    "nearHash": "369c70a2aaa1a3ad7641c53083506f4395c9de876b00f948a6414e48e2999e3f",
+    "nearSource": "081225ddd5da7fef3938db0c41484b5ae5b14299ae738b1c83686d1475f3248f"
+  },
+  "panzer_iv.glb": {
+    "country": "de",
+    "kind": "tank",
+    "level": 3,
+    "src": "wc2uv3_panzer_iv.p34j.lod3.bin",
+    "sha256": "271c48068ffeb83fa72278e61d999523745f06519938ed15c7d1f18a10b08008",
+    "capture": "fbd2f4aca9174ed0e69b420bf60558554fba97fa6b22585e509d3209c8f1d213",
+    "nearHash": "4c02bac2fea2f78f0127c8c2779688563eb60d5f2ec598d1feb4dbb24dd6e0c8",
+    "nearSource": "0c82c2d7e73f85199cd87cfea5cdef10c01944cdc5653b877069be2651f9d4b2"
+  },
+  "tank_t-34-85_d-5t__1943.glb": {
+    "country": "ru",
+    "kind": "tank",
+    "level": 1,
+    "src": "wc2uv3_tank_t-34-85_d-5t__1943.lod1.bin",
+    "sha256": "c29183d755ffc39177ec633877ac8eefb32fb3b2cb5517cc98c4f3c01cf3e3e9",
+    "capture": "7a476d91bd3670cd91b2cb99591263db1bc578d849009bad40404122997ab753",
+    "nearHash": "e411ad2d1554f4893621a3edecc5130e60abc1446faf91d5918d6b48bc63cedc",
+    "nearSource": "64862cfdf2bb369a735a131fee048ac682d6fed8336fa40a3c52f982906dc6bc"
+  },
+  "m4_sherman_firefly.glb": {
+    "country": "gb",
+    "kind": "tank",
+    "level": 2,
+    "src": "wc2uv3_m4_sherman_firefly.lod2.bin",
+    "sha256": "a12ffd5003b63ea81bfd22808484bd517c12bc93cf37436294859356fdbfcbda",
+    "capture": "63ccc600311c3a8505c2db81a2de09413bb51591a7c40fbcd05642f5eee66c56",
+    "nearHash": "783bed3d7b88f16ea4148b1573c10be9051926787e2c942f0c2e185d643befbf",
+    "nearSource": "c435dc24c7397945b70ae24b53750cc4199c7e08cb2ddafda61e48731fa0f96b"
+  },
+  "type_97_chi-ha_shinhoto_47.glb": {
+    "country": "ja",
+    "kind": "tank",
+    "level": 0,
+    "src": "wc2uv3_type_97_chi-ha_shinhoto_47.lod0.bin",
+    "sha256": "18f895ba949e84c8fa1c81d6cb0ca9f8a8997dc17a4cb714086ca090e0a31013",
+    "capture": "0eba50d85dbafd9da80376a89a6276473531b3826a7308673248c1c3e210698b"
+  },
+  "hotchkiss_h35.glb": {
+    "country": "fr",
+    "kind": "tank",
+    "level": 2,
+    "src": "wc2uv3_hotchkiss_h35.lod2.bin",
+    "sha256": "3f4f23213ac1f1b3edda078cc8d91093522ffaec4a977fde44bfe7a273a274c2",
+    "capture": "3bdf9a3d71ee6b8f8bf4d0389bac41a8ba8ee54eaac3086ef9d0fb273717382f",
+    "nearHash": "5a6a1e5c65c8556acf1fdb6537401eb780d151d50d4bffff9f0212a6a55a1cda",
+    "nearSource": "5732d80d2e21ad54d71ebd2a721b7277d24f4d7d905cce9dd4443153eb2c8c2b"
+  },
+  "italian_m1542_ww2_tank.glb": {
+    "country": "it",
+    "kind": "tank",
+    "level": 3,
+    "src": "wc2uv3_italian_m1542_ww2_tank.lod2.bin",
+    "sha256": "c593988bb02e171a728d4c2c7d85fa75222640ca2501eb9f4c2ebce676964249",
+    "capture": "25aa55d5bf337b5b15b8231f6c8b10ce951f04cc75758753b803b3a2afbda2b6",
+    "nearHash": "15d15bb34365f40d1bab6c0865bd0e94a0a2dd7ab35ced39753962bd2db82273",
+    "nearSource": "a81c51aaa826e19c63f83fa8842ff04f58e916963c4399c04ee70a3d026e867c"
+  },
+  "rts_t08_heavy_improved.glb": {
+    "country": "*",
+    "kind": "heavytank",
+    "level": 2,
+    "src": "rts_t08_heavy_improved.lod2.bin",
+    "sha256": "961ab83a81fe352c6fe4da980000062fa69278b0a85a75426f3abb70ffbbd5ab",
+    "capture": "fd6e82913f45d85274b00600c1799301e8fd6bb3492dec1545cd240c51820913",
+    "nearHash": "21d95d0dc1d4aed98d2c43372c87f7c7aaf6da251a77935036031d9ca30abc60",
+    "nearSource": "ccd6c4632cedc487bc72b6e88696c0b777111ae9ec001e7112b4538c7421a4c8"
+  },
+  "m26_pershing_eagle_7_tank_model_v2.glb": {
+    "country": "am",
+    "kind": "heavytank",
+    "level": 1,
+    "src": "wc2uv3_m26_pershing_eagle_7_tank_model_v2.lod1.bin",
+    "sha256": "aad73d419cc19f36341a66c7134e451315a870f83e739275bc5460870c8d855f",
+    "capture": "195c57bd8a55a347ebe4ce87e37c7e07dc855aa8a91557394fad47eb45be387d",
+    "nearHash": "ec0230a76437599383833da431b25a6c8531a4b64628edf525dec9db6600b081",
+    "nearSource": "6ca577751b1c95730175a39c6b0d24d5611bac5eb783947f1b108da27ee23cfc"
+  },
+  "tiger_i.glb": {
+    "country": "de",
+    "kind": "heavytank",
+    "level": 3,
+    "src": "wc2uv3_tiger_i.p34j.lod3.bin",
+    "sha256": "bee770e86e6e597d3c986cf3aabb0cef922c8054832e88872b747bf284f3c372",
+    "capture": "64f93c4dba9e6ce18893ade7e5d9e51940328b1be110ad362249390430c92fe8",
+    "nearHash": "3bd72443250dac3d196035125f725a8613aece5eebe5dabaa212081656f6452c",
+    "nearSource": "5ba27d64c13a40a2afc746d225b6a2a6be9abdbebe04a03397e654d0b63e0253"
+  },
+  "soviet_heavy_tanks.glb": {
+    "country": "ru",
+    "kind": "heavytank",
+    "level": 1,
+    "src": "wc2uv3_soviet_heavy_tanks.lod1.bin",
+    "sha256": "befcbd57cdcbad5bac0d7d93b7b21fbc0e1e85d96163400538788c12ec59be07",
+    "capture": "5dc9fb4af76c8e7fb654145a33f814cd9b9b2b1697446667d6598c935bed336d",
+    "nearHash": "2f6132f74ebb89bfe11aa60e6ff87881d8730a08918e198d0f33a6b66a853ac1",
+    "nearSource": "b8ee8161d9ec3c296a1a6fbc0299d91ea7222e4c6f171787cdd9f51be522d297"
+  },
+  "churchill_vii__war_thunder.glb": {
+    "country": "gb",
+    "kind": "heavytank",
+    "level": 2,
+    "src": "wc2uv3_churchill_vii__war_thunder.lod2.bin",
+    "sha256": "4c8628d33e0139ef7116bf9e0b5de03bfef8382de7e8739fcc918868c83da2c0",
+    "capture": "105dd0905fc47b7c5e0e83f0fd620527255ba784d4aa386c1760a1a864e9c061",
+    "nearHash": "356e2527e68c5feb27084fb3d5d330732238cef1f672ae50956b272a3b7ef6fa",
+    "nearSource": "55f48d18dbd8dcff5dc54b02367b27aa99db4d6ac29adee05c270c7626218780"
+  },
+  "french_char-b1-bis.glb": {
+    "country": "fr",
+    "kind": "heavytank",
+    "level": 2,
+    "src": "wc2uv3_french_char-b1-bis.lod2.bin",
+    "sha256": "8ec7eae4b03bb47d1125de39e97334606236c6826e60dac374c521513309b776",
+    "capture": "a3bb3d96061fcff88e8fe0966833ed9f1bdea2e629237bac70baf89d4905e37b",
+    "nearHash": "7b6518aa4790a33c9044377fcbaacdcb27d03b2d8dca88f490772bd489b5965b",
+    "nearSource": "69da66de8c8d689fabd342b1bac133695a71c99e3b1172c5b9b0c8cabf167a7e"
+  },
+  "o-i_world_of_tanks.glb": {
+    "country": "ja",
+    "kind": "heavytank",
+    "level": 2,
+    "src": "wc2uv3_o-i_world_of_tanks.lod2.bin",
+    "sha256": "1de383340741c977ed8911dcd0e0d13c15800153361f05a81900fc0535b02723",
+    "capture": "02923bd52151dfe6727c6b7eb3e16c3f864e99023753fa7ecda9f70156654442",
+    "nearHash": "7cef8e59aab369e68e74536388354aef3ed2b0bc716af4cff19c1137d53473ac",
+    "nearSource": "d1b3e1846f0f4ca53cb50c45191a53199362c1ff73e7b0a208ecc8ea59c9b385"
+  },
+  "rts_v05_at_2.glb": {
+    "country": "*",
+    "kind": "artillery",
+    "level": 2,
+    "src": "rts_v05_at_2.lod2.bin",
+    "sha256": "2d5286a34f1e5c2ea57640f6a2d150f835f2f77d80fcaffb5bdfd05e84f81630",
+    "capture": "4b7e6929255904fae94522b4160ceba0c62c813f3d4d867bbb8974564369e13f",
+    "nearHash": "6fba86681fda6bc472645a70e583352494e9d9661f97c8b85e6c66ba6d55174d",
+    "nearSource": "6707f417214d5bebbecf82aec8fa5bc36fa7a9f3423598d13d02221f9020467a"
+  },
+  "152mm_m-10_howitzer.glb": {
+    "country": "ru",
+    "kind": "artillery",
+    "level": 1,
+    "src": "wc2uv3_152mm_m-10_howitzer.lod1.bin",
+    "sha256": "31f72e073230be36d45186e0c06abbe2ddb866b6b1c61b0c1b737c1769b8f02f",
+    "capture": "2bcd2af1c4eebec77f5e63f68f82116e6810c2898b399ad944b12aeea3dbdbe0",
+    "nearHash": "80a27216a089e54f0aaf8dc42e5d95158952c064a0014e2197f543bb0d57296f",
+    "nearSource": "9c79b7e6f0f0fc17394aa82ab843f998c224bea922c71ee2c2cae991a69178d5"
+  },
+  "240_mm_howitzer_m1_black_dragon_r.o.c_army.glb": {
+    "country": "cn",
+    "kind": "artillery",
+    "level": 0,
+    "src": "wc2_cn_black_dragon_color_v2.bin",
+    "sha256": "9384a86f0d8874c9acf19591521d66337abc3ccf3a49439a344b602e18103fbb",
+    "capture": "36f1c5b045867e8a4270965c5594eb1ee68c208544a7cc69cb98c394ae5faa8d"
+  },
+  "flak_88.glb": {
+    "country": "de",
+    "kind": "artillery",
+    "level": 1,
+    "src": "wc2uv3_flak_88.lod1.bin",
+    "sha256": "8c62d35e44467bbed295cf3a6c46e2d7878312e00baf1313a21c3e1ca7b3d912",
+    "capture": "cbc38c547bf239c2ec4adfde5cb5139ba8298415f99b3cf740181af33f6a4c36",
+    "nearHash": "7c9e033903c0678058067cad52afda39d15ddbc8eef8e088ae552164ac5698b9",
+    "nearSource": "2d89f358a0d25b104058d8338f930060cae294f911681787633b6175d53bc0c9"
+  },
+  "ordnance_quick-firing_6-pounder_7_cwt.glb": {
+    "country": "gb",
+    "kind": "artillery",
+    "level": 0,
+    "src": "wc2uv3_ordnance_quick-firing_6-pounder_7_cwt.lod0.bin",
+    "sha256": "b9481173d189b84c9a22d6fd39646ca532461617a2088fba05348c910ae7ef1a",
+    "capture": "293b0a2ac51519684cc6b089a5fb7756e3a5c882e90e6e57d5e1d89d7441a523"
+  },
+  "semovente_m43_bassotto.glb": {
+    "country": "it",
+    "kind": "artillery",
+    "level": 0,
+    "src": "wc2uv3_semovente_m43_bassotto.lod0.bin",
+    "sha256": "68681226f23a1614d461ba5fe0ffaf1b0d968a233776b12b5aa8ab9102c1f476",
+    "capture": "87037c8c4171324783ee62a2421ece5aac4a9cea737dcbf8ba3c60977d5fe2cf"
+  },
+  "rts_v14_missile_3.glb": {
+    "country": "*",
+    "kind": "rocket",
+    "level": 2,
+    "src": "rts_v14_missile_3.lod2.bin",
+    "sha256": "d284a98f2c61ee8d97f0cab5d7706644a7306a493b057f46b0148127dc138e94",
+    "capture": "26c32b20eb0c39fcb388e13a7956975eb71263d6f75012ce801492cb325def6b"
+  },
+  "bm-13_katyusha_hd.glb": {
+    "country": "ru",
+    "kind": "rocket",
+    "level": 2,
+    "src": "wc2uv3_bm-13_katyusha_hd.lod3.bin",
+    "sha256": "c1eabaae19c805d9c118d29f72453ef17f32c37212f486bd88d498ca04025aac",
+    "capture": "178738944b6df76114a05ff354caab9d3eff4d8c102299c14c868eea1572c381"
+  },
+  "panzerwerfer_42.glb": {
+    "country": "de",
+    "kind": "rocket",
+    "level": 0,
+    "src": "wc2uv3_panzerwerfer_42.lod0.bin",
+    "sha256": "394c41d27b478669fd00f5048019caa853154dde21955cd6a47681c5d120e353",
+    "capture": "b8c769de2ec7d07b802bbffe82bd1ab618ecf54953494b663d230ce4b082667d"
+  },
+  "rts_n02_destroyer.glb": {
+    "country": "*",
+    "kind": "destroyer",
+    "level": 2,
+    "src": "rts_n02_destroyer.lod2.bin",
+    "sha256": "af67d975a661e3490a268e43e051b4e263792388c48f05440f9b438e43a16458",
+    "capture": "34026d0d8efe5b6805255f72580ceacba926f0909036205063924b57b820c085"
+  },
+  "samidare_destroyer.glb": {
+    "country": "ja",
+    "kind": "destroyer",
+    "level": 1,
+    "src": "wc2uv3_samidare_destroyer.lod1.bin",
+    "sha256": "8f26cf46b982089d7c86855e2ae1351b0f6cccebebf42b71becc3dbf177ea96f",
+    "capture": "2fa57d2e507b4c4ba6ddcdc25f5bfe3089b00bf5c5e9d116a56b6e879d9b52bf"
+  },
+  "u.s.navy_destoryer_willis_a._lee.glb": {
+    "country": "am",
+    "kind": "destroyer",
+    "level": 1,
+    "src": "wc2uv3_u.s.navy_destoryer_willis_a._lee.lod1.bin",
+    "sha256": "b320018dacf816389f4400fd08b2f5d5517ff807388abea7ef885ca5b1c42b17",
+    "capture": "bd547dd0b462106cc035315a4d5533835e0a3aee681f9ef7a127bbe468f03d6f"
+  },
+  "rts_n03_cruiser.glb": {
+    "country": "*",
+    "kind": "cruiser",
+    "level": 2,
+    "src": "rts_n03_cruiser.lod2.bin",
+    "sha256": "9e8a0aeeff92a41d15526aa0e2fbcd005a81ea1358131aef0e193e778583d6ef",
+    "capture": "bf009cfda72dfaa3621111a1da9510814bc20344dda5d9c3d12759a51fc9f26b"
+  },
+  "uss_brooklyn.glb": {
+    "country": "am",
+    "kind": "cruiser",
+    "level": 3,
+    "src": "wc2uv3_uss_brooklyn.lod3.bin",
+    "sha256": "664e0f04e500092130361c54a0b04e530213107bdadc5a92dc56eb807df1bb4b",
+    "capture": "611e62cb138117c7157e14213280d172d2953948fa80070c3ee99905f8411693"
+  },
+  "rts_n05_battleship.glb": {
+    "country": "*",
+    "kind": "battleship",
+    "level": 2,
+    "src": "rts_n05_battleship.lod2.bin",
+    "sha256": "e88d76d193ba2c1191d609daf6dce5fb89eedf5d671f66437329c43724f24a2f",
+    "capture": "ef610d86d00a54c8420e970494001419123b54b85bd420e75f315e4bdea1158b"
+  },
+  "kms_bismarck_battleship.glb": {
+    "country": "de",
+    "kind": "battleship",
+    "level": 1,
+    "src": "wc2uv3_kms_bismarck_battleship.lod1.bin",
+    "sha256": "46cffc5144ec470c359a50de982fe1f83c02e86700aa155fc23deafde119e664",
+    "capture": "654ab88fc514e808f61a1b5efd30917d1292abab6fef9c345f07e68bf1e44b70"
+  },
+  "rts_n06_carrier.glb": {
+    "country": "*",
+    "kind": "aircraftcarrier",
+    "level": 2,
+    "src": "rts_n06_carrier.lod2.bin",
+    "sha256": "1e75bfb55d2864affbeebe93f8e2aa2ef3f3f29fa1c28e1e8db67bc39864c53e",
+    "capture": "f7323d20c78c69561080b830c93b16bf2197068c1b9596a470cb09dcb16f6596"
+  },
+  "essex_aircraft_carrier.glb": {
+    "country": "am",
+    "kind": "aircraftcarrier",
+    "level": 1,
+    "src": "wc2uv3_essex_aircraft_carrier.lod2.bin",
+    "sha256": "64433cbf10b171346a51dc55dbff678a9263e072aba9a409d60f038b1f01878b",
+    "capture": "c1a6686de84c0d2dc9f886b394444d5296fe083c03ece7510860706acee9bc87"
+  },
+  "ijn_soryu.glb": {
+    "country": "ja",
+    "kind": "aircraftcarrier",
+    "level": 2,
+    "src": "wc2uv3_ijn_soryu.lod3.bin",
+    "sha256": "3840e44f086273be1a95b2dd7f453b45a674b4a1f15777d567fdac161ccd25bf",
+    "capture": "79546146967d6c3dd5abe1a5e7901eb02f8df390fb6fce930bb23c62ad581f15"
+  },
+  "rts_n08_landing_transport.glb": {
+    "country": "*",
+    "kind": "transportship",
+    "level": 2,
+    "src": "rts_n08_landing_transport.lod2.bin",
+    "sha256": "2f1047b7fa72a9b7c1a52e51ec61ec7ba8aa47fd80b5c5e453d18adae196b663",
+    "capture": "261d5fbcd899c31446e7dbc2346d629b85ef0d846e0aff71bdcc1253fbc178df"
+  },
+  "liberty_ship.glb": {
+    "country": "am",
+    "kind": "transportship",
+    "level": 2,
+    "src": "wc2uv3_liberty_ship.lod2.bin",
+    "sha256": "f40f9bf4026181627bd0dea0b08621903e671fce8a86d23e31f9c260e39434f9",
+    "capture": "0bdb10fd5d289a2a541ec98c2998820e349eefb9272c109fcb37c0cdda99f7eb"
+  },
+  "rts_a02_fighter_improved.glb": {
+    "country": "*",
+    "kind": "fighter",
+    "level": 2,
+    "src": "rts_a02_fighter_improved.lod2.bin",
+    "sha256": "ecffb0acff7868751306ffd74834a594fdafcd3a1f3b4e67ea7985b249f6e7b2",
+    "capture": "baf45b2edc62fc793250fc7ae195547103cef361f670f0c4fafa92dc84cff389"
+  },
+  "nakajima_ki-43_iii__64th_flight_regiment.glb": {
+    "country": "ja",
+    "kind": "fighter",
+    "level": 0,
+    "src": "wc2uv3_nakajima_ki-43_iii__64th_flight_regiment.lod0.bin",
+    "sha256": "ac65b9829a517e33b5dc0dac7b02c037163fb5ebfb6bfbe304b12293a0d3ca52",
+    "capture": "9cb72cfe83b5ca1b2b5bc60d0801db0bef6d6c7eb6f686ee20f18f41f0cf5f8c"
+  },
+  "rts_a06_tactical_improved.glb": {
+    "country": "*",
+    "kind": "bomber",
+    "level": 2,
+    "src": "rts_a06_tactical_improved.lod2.bin",
+    "sha256": "a1e257afce5accf0d19fe86167e4c6e3e6dbdb5b451ddeb9c380b21aedfc7f6a",
+    "capture": "8581461e4f20f3e274a7cd1d20c69b797f189684eae73488a84ce7b9969f22ab"
+  },
+  "mitsubishi_g4m2e_bomber__mxy7_ohka_bomb.glb": {
+    "country": "ja",
+    "kind": "bomber",
+    "level": 0,
+    "src": "wc2uv3_mitsubishi_g4m2e_bomber__mxy7_ohka_bomb.lod0.bin",
+    "sha256": "38edd84fe84ac2d905edb11b17bcb85da29b6d4209eca4dbfa8c8dedc7eb5839",
+    "capture": "f89f3bfd51f38c8863309db29375b807680af828c926874d9c596e56f8290859"
+  },
+  "rts_a12_transport.glb": {
+    "country": "*",
+    "kind": "transportplane",
+    "level": 0,
+    "src": "rts_a12_transport.bin",
+    "sha256": "d7a7d9831b4e4d873d9e3f4324c0065c06b3b2fd8518f037c3d6abc98513f92a",
+    "capture": "81c5b171b819fcf0df46749fd7d37da241f91cad95ed4086a80762648185513f"
+  },
+  "submarine_rigged.glb": {
+    "country": "*",
+    "kind": "submarine",
+    "level": 0,
+    "src": "submarine_rigged.bin",
+    "sha256": "4da436c486360f83e08c1f69cf0d66e221d8aeda7c02dc9e6d7c4cafc9a82716",
+    "capture": "b7c1d17a12a979ca58ed861ad918f15a02a49a402df494d9e909fe37d2ba6050"
+  }
+}

@@ -1,0 +1,29 @@
+from pathlib import Path
+import hashlib,json,zipfile
+here=Path(__file__).parent
+repo=here.parent.parent
+root=here/'installed'/'assets'
+def digest(data):return hashlib.sha256(data).hexdigest()
+with zipfile.ZipFile(repo/'patches/WC2_CombinedArms.zip') as z:
+    for name in z.namelist():
+        data=(root/name[7:]).read_bytes()
+        assert z.read(name)==data,name
+        source=repo/'patches/units'/name[7:]
+        if source.exists():assert data==source.read_bytes()
+with zipfile.ZipFile(here.parent/'france/overlay.zip') as z:
+    for name in z.namelist():
+        if name.endswith('.bin') or '/infantry' in name:
+            assert z.read(name)==(root/name[7:]).read_bytes(),name
+assert not (root/'Code/babylon_pixi_compat.js').exists()
+assert (root/'retained').read_text()=='original'
+index=(root/'index.html').read_text()
+assert index.index('attack_mounts.js')<index.index('unit_attacks.js')<index.index('babylon_battle3d.js')
+with zipfile.ZipFile(here/'geometry.zip') as z:
+    (root/'tri').mkdir(exist_ok=True)
+    for f,d in json.loads((here/'geometry.json').read_text()).items():
+        for ext,key in [('.tri','capture'),('.near.tri','nearHash')]:
+            if key not in d:continue
+            tri=z.read(f+ext)
+            assert digest(tri)==d[key]
+            (root/'tri'/(f+ext)).write_bytes(tri)
+print('Gradle overlay, base preservation, Grip10 and geometry digests passed')

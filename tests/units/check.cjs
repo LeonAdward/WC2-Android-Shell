@@ -1,0 +1,38 @@
+const {chromium}=require('playwright-core'),fs=require('fs'),assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ try{
+  const page=await browser.newPage({viewport:{width:540,height:300}});
+  const errors=[];
+  page.on('console',m=>{if(m.type()==='error'||m.text().includes('[WC2]')) errors.push(m.text())});
+  page.on('pageerror',e=>errors.push(String(e)));
+  page.on('response',r=>{if(!r.ok())errors.push(r.url())});
+  await page.goto('http://127.0.0.1:8323/test.html');
+  const data=require('./geometry.json'),results=[];
+  const manifest=require('./installed/assets/wc2-static/imported/batch_manifest.json');
+  const mapped=Object.entries(manifest.mapping).filter(([type])=>type!=='infantry').flatMap(([,v])=>Object.values(v));
+  assert.equal(mapped.length,51);
+  assert.deepEqual(mapped.sort(),Object.keys(data).sort());
+  assert.deepEqual(await page.evaluate(()=>Object.keys(WC2AttackMounts).sort()),mapped);
+  let id=0;
+  for(const [file,info] of Object.entries(data)){
+   const label=String(id++).padStart(2,'0');
+   assert.equal(manifest.mapping[info.kind][info.country],file);
+   for(const near of (info.nearHash?[false,true]:[false])){
+    const version=near?{...info,near,level:0}:info;
+    const {frames,...result}=await page.evaluate(params=>checkUnit(...params),[file,version]);
+    assert.deepEqual(errors,[]);
+    const key=label+(near?'-near':'');
+    assert.equal(frames.length,3);
+    frames.forEach((png,j)=>{
+     const buffer=Buffer.from(png,'base64');assert(buffer.length>2200);
+     fs.writeFileSync('renders/'+key+'-'+j+'.png',buffer);
+    });
+    results.push({key,file,kind:info.kind,country:info.country,level:version.level,...result});
+    console.log(key,file,version.level,result);
+   }
+  }
+  fs.writeFileSync('renders/summary.json',JSON.stringify(results,null,2));
+  console.log('PASS',results.length,'mesh variants',results.length*3,'WebGL frames');
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

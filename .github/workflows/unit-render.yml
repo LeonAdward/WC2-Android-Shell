@@ -1,0 +1,31 @@
+name: Combined arms – Gradle and WebGL
+on:
+  push:
+    branches: [qa/fr-infantry-render]
+    paths: ['patches/**','app/build.gradle','tests/units/**','.github/workflows/unit-render.yml']
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: temurin
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Import installed patches and render every non-infantry model
+        working-directory: tests/units
+        run: bash run.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unit-render
+          path: tests/units/renders/
+          retention-days: 7
+          if-no-files-found: error

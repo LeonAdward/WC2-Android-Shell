@@ -1,0 +1,5 @@
+# Combined arms WebGL QA
+
+Run bash run.sh from tests/units with Chrome, Gradle 8.9, SDK 35, JDK 17, Node and Python 3. The Gradle task imports a small APK-shaped test fixture with deliberately stale entries. Tests compare all installed patch files and every Grip10 infantry binary, then run the battle UI and load the production viewer in Chrome.
+
+Geometry captures come from the local Babylon 7 GUI APK. Rebuild them with python3 capture.py path/to/file.apk and NumPy. These are diagnostic triangles without original materials, UVs, textures or gameplay resources. Each capture preserves the exact triangle coordinates of the selected in-game LOD, including a second capture at LOD0 for multi-level armored cars, tanks and artillery. The renderer uses a neutral inspection material and fixed test camera. It checks motion, recoil where a barrel survives, independently shared geometry, effect lifetime and one-shot commit. Aircraft tests use scripted flight events. This is not a full campaign run or an Android performance test.
