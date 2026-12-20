@@ -37,3 +37,5 @@ The cumulative overlay is installed before rendering all eight entries in the in
 The pair-fit0 sheet compares British (top) and French (bottom) sleeves using matched idle, stride and firing views with identical orthographic scale.
 The generic-fit0 sheet shows the trigger arm above the support arm during idle, run and fire. Generic wrist landmarks are converted to the local bind axes for cuff checks.
 The ru-fit0 sheet shows the Soviet trigger and support arms. The sovietpair-fit0 sheet compares Soviet and French sleeves at equal scale. All four Soviet meshes undergo sleeve topology, UV, motion and cuff checks.
+
+British arm refinement preserves the previous topology while rounding the shoulder and outer elbow and tapering the forearm. German, Soviet and generic sleeves use the green channel of the hand detail map for fabric weave, localized folds and cuff stitching. The original red channel still supplies hand detail. The mesh test rejects triangles crossing between the sleeve and other shader regions on those three rigs.

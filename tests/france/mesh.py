@@ -41,6 +41,8 @@ def check_sleeves(level, positions, weights, uv, faces):
         bands=Counter()
         for face in faces:
             if not all(sleeve(i) for i in face):
+                if country in ("de","ru","*"):
+                    assert not any(sleeve(i) for i in face), (country,level,"mixed sleeve shader",face)
                 continue
             (a,b),(c,d),(e,f)=[uv[i] for i in face]
             twice_area=abs((c-a)*(f-b)-(e-a)*(d-b))*texture_area
