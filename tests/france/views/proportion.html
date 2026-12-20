@@ -167,7 +167,7 @@ function showJoints(){
  for(const [index,{rig,root}] of units.entries()){
   const r=WC2InfantryData[root._wc2ModelTargetFile];
   const cam=scene.activeCameras[index],slot=rig.active.indexOf(root);
-  if(slot<0 || root.name!=='de')throw Error('Expected active German palette');
+  if(slot<0 || !['de','gb'].includes(root.name))throw Error('Expected active infantry palette');
   const world=root.computeWorldMatrix(true);
   const screen=new B.Viewport(index%3*440,Math.floor(index/3)*440,440,440);
   function project(j,[x,y,z]){
@@ -189,7 +189,7 @@ function showJoints(){
     [[project(3,r.neck),center(arms),project(1,r.waist),center(legs)],'#fff7c1']];
   for(let i=0;i<2;i++){
     const color=i===r.trigger?'#ff995a':'#52e4db';
-    paths.push([arms[i],color],[legs[1-i],color]);
+    paths.push([arms[i],color],[legs[root.name==='gb'?i:1-i],color]);
   }
   for(const [points,color] of paths){
    for(const [stroke,w] of [['#102024',4.5],[color,2.25]])

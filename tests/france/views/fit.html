@@ -125,7 +125,7 @@ async function main() {
    rig.action(root,pose,1); rig.actions.get(root).start=0; now=phase*1000;
   }
   rig.update(now);
-  const center=index<4?[-.136,.838,0]:[-.18,.44,0];
+  const center=country==='gb'?(index<4?[-.265,.888,0]:[-.339,.396,0]):index<4?[-.136,.838,0]:[-.18,.44,0];
   const scale=index<4?3.14:2.73;
   root.scaling.setAll(scale);
   root.position.x=(index%3-1)*1.9-scale*center[0]*Math.cos(root.rotation.y);

@@ -39,7 +39,7 @@ function getHeight(info) {
   assert.equal(offset,buf.length);
   return top-bottom;
 }
-const calibratedWrists = new Set(['de']);
+const calibratedWrists = new Set(['de','gb']);
 const ranges = {};
 for(const [country,file] of Object.entries(manifest.mapping.infantry)){
   const r=WC2InfantryData[file], model=manifest.models[file];
