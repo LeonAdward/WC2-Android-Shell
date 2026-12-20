@@ -29,7 +29,7 @@
  function shape(clip,name,color,opacity=1){
   const scene=clip.viewer.scene;
   const flare=name==='muzzle-jet'&&clip.kind!=='submarine';
-  const mesh=flare?new B.Mesh(name,scene):B.MeshBuilder.CreateSphere(name,{diameter:2,segments:4},scene);
+  const mesh=flare||name==='impact-fire'||name==='impact-smoke'?new B.Mesh(name,scene):B.MeshBuilder.CreateSphere(name,{diameter:2,segments:4},scene);
   if(flare){
    // Short asymmetric lobes, with a pale inner cone and fading tips.
    const vd=new B.VertexData(),positions=[],indices=[],colors=[];
@@ -67,6 +67,116 @@
  }
  function world(root,point){return V.TransformCoordinates(point,root.computeWorldMatrix(true));}
  function valid(root){return root&&!root.isDisposed()&&root.isEnabled();}
+ // Resolve one contact per salvo before combat can remove or replace the defender.
+ // Thin instances share a geometry; cast in the victim's own local frame.
+ function aim(v,area,origin,kind){
+  const root=v.meshes.get(area.id)?.unit,unit=area.armies?.[0];
+  const present=valid(root)&&(!unit||unit.uid===root._wc2UnitUid);
+  const type=(present&&mounts[root._wc2ModelTargetFile]?.kind)||unit?.type;
+  const anchor=v.staticUnitAnchor(area);
+  const sea=ocean.has(type)||area.sea;
+  const height=sea?(kind==='submarine'?.026:.068):
+   type==='infantry'?.74:type==='panzer'?.36:type==='artillery'?.18:type==='rocket'?.26:.25;
+  const mid=new V(0,height,0);
+  if(!present)return new V(anchor.x,v.areaHeight(area)+.045+height*(sea?1.8:type==='infantry'?.8:1),anchor.z);
+  // Animated infantry use a skinned torso, not the unposed source triangles.
+  const center=world(root,mid);
+  const model=v._importedStaticModels.get(root._wc2ConvertedFile);
+  if(!model||type==='infantry')return center;
+  const inv=root.getWorldMatrix().clone().invert();
+  const start=origin?V.TransformCoordinates(origin,inv):new V(0,2,0);
+  if(kind==='submarine')start.y=height;
+  const slope={artillery:.92,rocket:1.08,battleship:.6,cruiser:.48,destroyer:.38}[kind]||0;
+  start.y+=slope*Math.hypot(start.x,start.z);
+  const ray=new B.Ray(start,mid.subtract(start).normalize());
+  const a=new V(),b=new V(),d=new V();
+  let best=Infinity,closest=Infinity,contact=mid.clone();
+  for(const part of model.parts){
+   const g=part.sourceGeometry,p=g?.getVerticesData('position'),idx=g?.getIndices();
+   if(!p||!idx)continue;
+   for(let i=0;i<idx.length;i+=3){
+    V.FromArrayToRef(p,idx[i]*3,a);V.FromArrayToRef(p,idx[i+1]*3,b);V.FromArrayToRef(p,idx[i+2]*3,d);
+    const hit=ray.intersectsTriangle(a,b,d);
+    if(hit&&hit.distance>=0&&hit.distance<best)best=hit.distance;
+    // Open gun carriages can have a gap through the centre.
+    if(best===Infinity){
+     const x=(a.x+b.x+d.x)/3,y=(a.y+b.y+d.y)/3,z=(a.z+b.z+d.z)/3;
+     const score=x*x+(y-height)**2+z*z;
+     if(score<closest){closest=score;contact.set(x,y,z);}
+    }
+   }
+  }
+  return world(root,best===Infinity?contact:ray.origin.add(ray.direction.scale(best)));
+ }
+ function explosive(spec){
+  return spec.kind==='panzer'?!!spec.cannon:!['fighter','transportship'].includes(spec.kind);
+ }
+ // Detached effects survive a killed unit's recycle and the last recoil frame.
+ // A camera-facing fan keeps the hot centre visible from any orbit angle.
+ function burst(hit,smoke){
+  const mesh=shape(hit,smoke?'impact-smoke':'impact-fire','hot');
+  const positions=[0,0,0],indices=[],colors=smoke?[.15,.14,.13,.85]:[1,1,.92,1];
+  const n=48;
+  for(let ring=0;ring<3;ring++){
+   for(let i=0;i<n;i++){
+    const angle=i*2*Math.PI/n;
+    const r=(smoke?[.35,.7,1]:[.32,.68,1.2])[ring]*(1+.15*Math.sin(i*7)+.12*Math.cos(i*3));
+    const k=1+ring*n+i,j=1+ring*n+(i+1)%n;
+    positions.push(r*Math.cos(angle),r*Math.sin(angle),0);
+    if(smoke)colors.push(.24,.22,.21,[.82,.46,0][ring]);
+    else colors.push(1,[.86,.31,.08][ring],[.23,.018,0][ring],[1,.84,0][ring]);
+    if(!ring)indices.push(0,k,j);
+    else indices.push(k-n,k,j,j,j-n,k-n);
+   }
+  }
+  if(!smoke){
+   for(let i=0;i<17;i++){
+    const a=i*2.4,x=Math.cos(a),y=Math.sin(a),r=1.24+.89*Math.abs(Math.sin(i*3.7)),k=positions.length/3;
+    positions.push(.51*x-.041*y,.51*y+.041*x,0,.51*x+.041*y,.51*y-.041*x,0,r*x,r*y,0);
+    colors.push(1,1,.47,1,1,.55,.08,1,1,.41,.024,.08);
+    indices.push(k,k+1,k+2);
+   }
+  }
+  const data=new B.VertexData();
+  Object.assign(data,{positions,indices,colors});data.applyToMesh(mesh);
+  mesh.billboardMode=B.Mesh.BILLBOARDMODE_ALL;mesh.hasVertexAlpha=true;
+  mesh.material.backFaceCulling=false;mesh.material.emissiveColor=B.Color3.White();
+  mesh.alphaIndex=smoke?0:1;
+  return mesh;
+ }
+ function impact(c,shot,now){
+  if(shot.hit)return;
+  const blast=explosive(c.spec),v=c.viewer;
+  const hit={viewer:v,air:true,fx:[],point:c.target,started:now,blast,
+   radius:blast?Math.min(.32,Math.max(.115,c.style[5]*2.45*c.scale)):.054};
+  shot.hit=hit;
+  hit.core=shape(hit,'impact-core','hot');
+  if(blast){
+   hit.flame=burst(hit,false);
+   hit.smoke=burst(hit,true);
+   if(!c.sounded){
+    c.sounded=true;
+    try{new Audio('wc2/exp.wav').play()?.catch?.(()=>{});}catch(_){}
+   }
+  }
+  hit.sparks=shape(hit,'muzzle-jet','amber');hit.sparks.name='impact-sparks';
+  (v._unitImpacts??=new Set()).add(hit);
+ }
+ function updateHits(v,now){
+  for(const h of v._unitImpacts||[]){
+   const u=clamp((now-h.started)/(h.blast?390:86)),r=h.radius,p=h.point;
+   if(u>=1||h.core?.isDisposed()||v.isStrategicOverview()){
+    for(const m of h.fx)m.dispose(false,true);
+    v._unitImpacts.delete(h);continue;
+   }
+   orb(h.core,p,r*(.57+u)*(1-u)**4,1-u);
+   orb(h.sparks,p,r*(.6+1.25*wave(u))*(1-u),1-u);
+   if(h.blast){
+    orb(h.flame,p.add(new V(0,r*u*.46,0)),r*(.42+.68*wave(u))*(1-u*u),.87*(1-u));
+    orb(h.smoke,p.add(new V(0,r*u*1.64,0)),r*(.27+1.19*Math.sqrt(u)),.56*wave(u));
+   }
+  }
+ }
  function locate(viewer,source,uid){
   const entry=viewer.meshes.get(source.id),root=entry?.unit;
   if(entry?._culled||!valid(root)||root._wc2UnitUid!==uid||viewer._transitVisual?.unit===root)return null;
@@ -133,7 +243,7 @@
   const clip=v._unitAttacks?.get(root);
   if(clip)retire(clip);
  }
- function clear(v){for(const c of v._unitAttacks?.values()||[])retire(c);}
+ function clear(v){for(const c of v._unitAttacks?.values()||[])retire(c);updateHits(v,Infinity);}
  function begin(v,root,target,now,sequence=0){
   const file=root?._wc2ModelTargetFile,base=mounts[file];
   // Distant meshes can omit the tube entirely. Fire at the surviving mantlet.
@@ -142,6 +252,15 @@
   const spec=short?{...base,ports:[short],tube:null}:base;
   if(!spec||!valid(root)||v.isStrategicOverview()||v.battle?._aiFastForwarding)return false;
   const kind=spec.kind,style=styles[kind];
+  // Strafing intervals can be shorter than tracer flight. Keep earlier shots.
+  const pass=v._unitAttacks?.get(root);
+  if(kind==='fighter'&&pass?.kind===kind&&pass.uid===root._wc2UnitUid){
+   const at=now-pass.started;
+   pass.shots.push({at,end:at+style[1],port:local(spec.ports[sequence%spec.ports.length]),
+    flash:shape(pass,'muzzle-core','hot'),jet:shape(pass,'muzzle-jet','amber'),tracer:shape(pass,'flight','hot')});
+   pass.style=[...style];pass.style[1]+=at;
+   return true;
+  }
   stop(v,root);
   const c={viewer:v,root,file,spec,kind,style,target,started:now,uid:root._wc2UnitUid,
    air:aircraft.has(kind),sea:ocean.has(kind),fx:[],shots:[],before:root.getPivotMatrix().clone(),
@@ -155,11 +274,11 @@
     console.warn('[WC2] private barrel unavailable',file,error);
    }
    const ports=spec.ports;
-   const count=kind==='panzer'?3:kind==='fighter'?1:ports.length;
+   const count=kind==='panzer'&&!spec.cannon?3:kind==='fighter'?1:ports.length;
    const launch=['aircraftcarrier','bomber','transportplane'].includes(kind);
    for(let i=0;i<count;i++){
     const at=style[0]+i*(kind==='rocket'?112:kind==='panzer'?84:86);
-    const end=style[1]-(count-1-i)*(kind==='rocket'?62:42);
+    const end=style[1]-(count-1-i)*(kind==='rocket'?112:kind==='panzer'?84:86);
     const shot={at,end,port:local(ports[(sequence+i)%ports.length])};
     if(!launch){
      shot.flash=shape(c,'muzzle-core',kind==='submarine'?'wake':'hot');
@@ -198,7 +317,6 @@
    x=(kind==='fighter'?.065:.045)*wave(p);
    y=(kind==='fighter'?-.025:.016)*wave(p);
   }
-  if(c.spec.reverse){dx=-dx;z=-z;}
   const localPose=B.Matrix.RotationYawPitchRoll(0,x,z);
   localPose.setTranslationFromFloats(dx,y,0);
   root.setPreTransformMatrix(c.before.multiply(localPose));
@@ -207,7 +325,7 @@
   recoil(c,slide);
   for(const shot of c.shots){
    const elapsed=t-shot.at;
-   if(elapsed<0)continue;
+   if(elapsed<0||shot.hit)continue;
    const port=shot.port.clone();
    if(c.tubes){port.x-=slide;port.y-=slide*(c.spec.tube[2]||0);}
    const muzzle=world(root,port);
@@ -232,11 +350,17 @@
    const glow=clamp(1-elapsed/(kind==='fighter'?78:139));
    orb(shot.flash,muzzle,size*.66*glow,1);
    const axis=dir.scale(1/Math.max(.0001,distance));
-   if(kind==='rocket')axis.y+=.65;
+   const horizontal=Math.hypot(dir.x,dir.z);
+   const rise=explosive(c.spec)?Math.min(horizontal*arc,scale*1.45):0;
+   axis.y+=4*rise/Math.max(.0001,distance);
+   axis.normalize();
    streak(shot.jet,muzzle,muzzle.add(axis.scale(size*3.6*glow)),size*(water?.35:.94)*glow);
    const path=f=>{
     const point=V.Lerp(a,target,f);
-    point.y+=4*f*(1-f)*Math.min(distance*arc,scale*1.45);
+    if(water){
+     // Reach running depth promptly, then stay at the target waterline.
+     point.y=target.y+(a.y-target.y)*(1-clamp(f*6))**2;
+    }else point.y+=4*f*(1-f)*rise;
     return point;
    };
    const length=water?.36:kind==='rocket'?.16:.185;
@@ -245,31 +369,39 @@
     streak(shot.exhaust,path(Math.max(0,u-.43)),path(Math.max(0,u-.08)),size*.24);
     shot.exhaust.material.alpha=.52*(1-u);
    }
-   if(u>=1)shot.tracer.isVisible=false;
+   if(u>=1){
+    for(const m of [shot.tracer,shot.exhaust,shot.plume,shot.jet,shot.flash])if(m)m.isVisible=false;
+    impact(c,shot,c.started+t);
+   }
   }
  }
  function tick(v,now){
-  if(!v._unitAttacks?.size)return;
+  if(!v._unitAttacks?.size)return updateHits(v,now);
   for(const c of v._unitAttacks.values()){
    const r=c.root;
    if(!valid(r)||r._wc2UnitUid!==c.uid||r._wc2ModelTargetFile!==c.file||
       (c.motion&&r._wc2VehicleMotion!==c.motion)||v.isStrategicOverview()||
-      v.battle?._aiFastForwarding||now-c.started>=c.style[1]){
+      v.battle?._aiFastForwarding){
     retire(c);continue;
    }
-   try{animate(c,Math.max(0,now-c.started));}
+   try{
+    const t=Math.max(0,now-c.started);
+    animate(c,Math.min(t,c.style[1]));
+    if(t>=c.style[1])retire(c);
+   }
    catch(e){retire(c);console.warn('[WC2] attack visual retired',c.file,e);}
   }
+  updateHits(v,now);
   v._thinBatchRevision++;
  }
- function ground(v,source,unit,to,target){
+ function ground(v,source,unit,target){
   const r=locate(v,source,unit.uid);
   if(!r||!duration(v,source,unit.uid))return false;
-  return begin(v,r,new V(to.x,v.areaHeight(target)+(target.sea?.09:.31),to.z),performance.now());
+  return begin(v,r,aim(v,target,releasePoint(r),mounts[r._wc2ModelTargetFile].kind),performance.now());
  }
  function air(v,entry,r){
-  const now=performance.now(),factor=entry.sortie?.scale||.012;
-  function target(){return new V(entry.target[0]*factor,v.areaHeight(v.battle.game.areas[entry.areaId])+.09,entry.target[1]*factor);}
+  const now=performance.now();
+  function target(){return entry._contact??=aim(v,v.battle.game.areas[entry.areaId],r.position,"fighter");}
   if(entry.departureDeck&&!entry._deckMotion){
    const carrier=v.meshes.get(entry.callbacks.sourceId)?.unit;
    if(mounts[carrier?._wc2ModelTargetFile]?.kind==='aircraftcarrier'){
@@ -277,8 +409,8 @@
    }
   }
   if(entry.id===10&&entry.fireCount>(entry._attackPass||0)){
+   for(let j=entry._attackPass||0;j<entry.fireCount;j++)begin(v,r,target(),now,j);
    entry._attackPass=entry.fireCount;
-   begin(v,r,target(),now,entry.fireCount-1);
   }else if(!entry._attackPass&&((entry.id===12&&entry.arrived)||entry.bombs?.length)){
    entry._attackPass=1;begin(v,r,null,now);
   }
@@ -287,5 +419,5 @@
   const spec=mounts[root?._wc2ModelTargetFile];
   return spec&&valid(root)?world(root,local(spec.ports[0])):null;
  }
- global.WC2UnitAttacks={duration,ground,air,tick,clear,stop,releasePoint};
+ global.WC2UnitAttacks={aim,duration,ground,air,tick,clear,stop,releasePoint};
 })(window);
