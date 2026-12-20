@@ -15,3 +15,17 @@ JDK 17 / Gradle 8.9 / AGP 8.7.3 / Android SDK 35 / Android 11+。
 
 ### 完整 APK 发布工作流
 `Publish complete WC2 APK with Conquest 4 V5` 只允许在全部 4413 个非签名文件的整体 SHA256 清单匹配上传母包+V5 时签名并发布到 `wc2-babylon-4`。默认尝试从旧固定 Release 重建；若有任何未同步资源则生成差异检查清单并停止，不会发布不一致的 APK。也支持手动指定包含原始上传 APK 的 Release 标签与文件名。新签名不保证覆盖安装旧版。
+
+## Babylon 7 完整资源构建与攻击动画
+
+完整游戏模式以 WC2 Babylon 7 或其 GUI 版资源为基础。构建时 `importGameAssets` 将 `patches/WC2_CombinedArms.zip` 优先合入生成目录，保留未改动的原资源。母包和手工资源目录保持原样。仅壳模式不会引入补丁。旧版本和其他来源的游戏数据未验证。
+
+整合包包含 Babylon GUI、Grip10 的八款步兵和非步兵动作。手动安装可将 ZIP 中的 assets 目录合并覆盖到解包后的同名目录。重新打包后需要签名。不要在已签名 APK 上直接追加文件。
+
+`patches/units/Code` 保存各模型发射点和动画源码。用以下命令重建覆盖包，第二个参数为 Grip10 版本的原始覆盖补丁。
+
+```sh
+python3 patches/build.py WC2_Babylon_7_GUI.apk WC2_Grip10_Overlay.zip patches/WC2_CombinedArms.zip
+```
+
+非步兵射击使用现有战斗结算，航母、运输机分别沿用出击和空投。仅在可见的战场模型上播放。测试分支 `qa/fr-infantry-render` 的 `tests/units` 保留 WebGL 回归检查。

@@ -15,17 +15,38 @@ android {
         versionName '1.0-memory-shell'
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
-    sourceSets { main { assets.srcDirs = shellOnly ? ['src/shellOnly/assets'] : (useManual ? [manualAssets] : [imported.get().asFile]) } }
+    sourceSets { main { assets.srcDirs = shellOnly ? ['src/shellOnly/assets'] : [imported.get().asFile] } }
     buildTypes { release { minifyEnabled false } }
 }
 dependencies { implementation 'org.nanohttpd:nanohttpd:2.3.1' }
-if (!shellOnly && !useManual) {
+if (!shellOnly) {
+    def overlay = rootProject.file('patches/WC2_CombinedArms.zip')
     def importAssets = tasks.register('importGameAssets', Sync) {
-        from({ if (!inputApk.isFile()) throw new GradleException('Missing game-assets.apk: copy the current APK into project root, or set -PgameApk=...'); zipTree(inputApk) }) {
-            include 'assets/**'; eachFile { d -> d.path = d.path.substring('assets/'.length()) }; includeEmptyDirs = false
+        // First match wins. Never modify the APK or hand-supplied source tree.
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        includeEmptyDirs = false
+        from(zipTree(overlay)) {
+            include 'assets/**'
+            eachFile { d -> d.path = d.path.substring('assets/'.length()) }
+        }
+        if (useManual) {
+            from(manualAssets) { exclude 'Code/babylon_pixi_compat.js' }
+        } else {
+            from({
+                if (!inputApk.isFile()) throw new GradleException('Missing game-assets.apk or -PgameApk=...')
+                zipTree(inputApk)
+            }) {
+                include 'assets/**'
+                exclude 'assets/Code/babylon_pixi_compat.js'
+                eachFile { d -> d.path = d.path.substring('assets/'.length()) }
+            }
         }
         into imported
-        doLast { if (!new File(imported.get().asFile,'index.html').isFile()) throw new GradleException('APK has no assets/index.html') }
+        doLast {
+            ['index.html', 'Code/babylon.js', 'Code/infantry.js', 'Code/unit_attacks.js'].each { path ->
+                if (!new File(imported.get().asFile,path).isFile()) throw new GradleException('Missing asset ' + path)
+            }
+        }
     }
     tasks.named('preBuild').configure { dependsOn importAssets }
 }
