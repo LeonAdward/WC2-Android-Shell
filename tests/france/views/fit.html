@@ -16,6 +16,7 @@ span {font-variant-numeric:tabular-nums;color:#376261;}
 'use strict';
 const B = BABYLON;
 const query = new URLSearchParams(location.search);
+const compare=query.get('country')==='pair';
 const lod = Number(query.get('lod') || 0);
 const yaw = Number(query.get('yaw') || 0) * Math.PI / 180;
 const pose = query.get('pose') || 'rest';
@@ -60,7 +61,7 @@ async function make(file,country,index,m) {
  const center = (index%4-1.5)*1.9;
  const x = center+(country==='*'||country==='ja'?-.19:0);
  root.position.set(x,.045+(row===0?.825:-.825),0);
- const heading = [33,167,3,203,0,151][index]*Math.PI/180;
+ const heading = (compare?[33,167,3,33,167,3]:[33,167,3,203,0,151])[index]*Math.PI/180;
  root.rotation.y=heading;
  root._wc2FacingYaw=heading;
  root._wc2ForwardYaw=country==='*'?-Math.PI/2:0;
@@ -111,22 +112,22 @@ async function main() {
  }
  window.manifest=await (await data('batch_manifest.json')).json();
  const country=query.get('country')||'fr';
- const map=Array(6).fill([country,manifest.mapping.infantry[country]]);
+ const map=compare?['gb','gb','gb','fr','fr','fr'].map(k=>[k,manifest.mapping.infantry[k]]):Array(6).fill([country,manifest.mapping.infantry[country]]);
  if(map.length!==6) throw Error('Expected six infantry views');
  for(const item of map)document.querySelector('section').append(document.createElement('div'));
  await Promise.all(map.map(([code,file],i)=>make(file,code,i,manifest.models[file])));
  await scene.whenReadyAsync();
  for(const {root,viewer,rig} of units){
   if(!rig)continue;
-  let now=0; const index=units.findIndex(e=>e.root===root),pose=['idle','run','fire','fire','run','run'][index],phase=[0,.38,.20,.22,.275,.78][index];
+  let now=0; const index=units.findIndex(e=>e.root===root),pose=compare?['idle','run','fire'][index%3]:['idle','run','fire','fire','run','run'][index],phase=compare?[0,.38,.20][index%3]:[0,.38,.20,.22,.275,.78][index];
   if(pose==='run'||pose==='walk'){
    viewer._transitVisual={unit:root,stride:1.20,runPhase:phase,runBlend:1,walk:pose==='walk',vehicleDistance:3};
   } else if(pose!=='idle'){
    rig.action(root,pose,1); rig.actions.get(root).start=0; now=phase*1000;
   }
   rig.update(now);
-  const center=country==='gb'?(index<4?[-.265,.888,0]:[-.339,.396,0]):index<4?[-.136,.838,0]:[-.18,.44,0];
-  const scale=index<4?3.14:2.73;
+  const center=compare?[WC2InfantryData[root._wc2ModelTargetFile].waist[0]+.08,.881,0]:country==='gb'?(index<4?[-.265,.888,0]:[-.339,.396,0]):index<4?[-.136,.838,0]:[-.18,.44,0];
+  const scale=compare?2.92:index<4?3.14:2.73;
   root.scaling.setAll(scale);
   root.position.x=(index%3-1)*1.9-scale*center[0]*Math.cos(root.rotation.y);
   root.position.y+=.635-scale*center[1];
