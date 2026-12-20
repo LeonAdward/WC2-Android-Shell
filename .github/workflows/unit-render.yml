@@ -13,6 +13,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          path: regression
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 2
+          path: production
+          persist-credentials: false
+      - name: Confirm approved main revision and install test harness only
+        run: |
+          git -C production rev-parse HEAD
+          git -C production merge-base --is-ancestor df88e6b496b3e4535b01f10ad384b1dddded0898 HEAD
+          cp -r regression/tests/units regression/tests/france production/tests/
+          cmp production/patches/WC2_CombinedArms.zip regression/patches/WC2_CombinedArms.zip
       - uses: actions/setup-java@v4
         with:
           java-version: '17'
@@ -21,11 +34,11 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Import installed patches and render every non-infantry model
-        working-directory: tests/units
+        working-directory: production/tests/units
         run: bash run.sh
       - uses: actions/upload-artifact@v4
         with:
           name: unit-render
-          path: tests/units/renders/
+          path: production/tests/units/renders/
           retention-days: 7
           if-no-files-found: error
