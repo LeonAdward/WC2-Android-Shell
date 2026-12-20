@@ -124,7 +124,7 @@ async function main() {
    rig.action(root,pose,1); rig.actions.get(root).start=0; now=phase*1000;
   }
   rig.update(now);
-  const r=WC2InfantryData[root._wc2ModelTargetFile];const off=rig.stats.actors?0:(8+r.row)*288;const side=index<3?1:0;const base=off+12*(8+4*side);const bone=Array.from(rig.data.slice(base,base+12));const hand=r.hands[side]; const a=r.generic?[-hand[2],hand[1],hand[0]]:hand;const v=new B.Vector3(...[0,4,8].map(k=>bone[k]*a[0]+bone[k+1]*a[1]+bone[k+2]*a[2]+bone[k+3])); const h=root.rotation.y;
+  const r=WC2InfantryData[root._wc2ModelTargetFile];const off=rig.stats.actors?0:(8+r.row)*288;const side=index<3?r.trigger:1-r.trigger;const base=off+12*(8+4*side);const bone=Array.from(rig.data.slice(base,base+12));const hand=r.hands[side]; const a=r.generic?[-hand[2],hand[1],hand[0]]:hand;const v=new B.Vector3(...[0,4,8].map(k=>bone[k]*a[0]+bone[k+1]*a[1]+bone[k+2]*a[2]+bone[k+3])); const h=root.rotation.y;
   const scale=6.4;
   root.scaling.setAll(scale);
   const x=(index%3-1)*1.9;

@@ -2,7 +2,7 @@
 
 [Download the cumulative overlay](overlay.zip). Use the unpacked WC2 Babylon 7 GUI game assets as the base. Back up the original files and merge the archive at the parent of assets. This is a resource update for a build, not an installer for a signed APK.
 
-The branch workflow installs the archive over the original texture fixtures. It checks the engine hash, mesh topology, pose and damage timing. It then renders the installed WS2B meshes in Chrome with Babylon.js and the game skinning shader. Download france-render from the workflow run to inspect the 65 PNGs. The close-ups deliberately magnify distant levels of detail to expose missing fingers. At distance only idle units use the static palette in these views. This harness does not measure Android frame times.
+The branch workflow installs the archive over the original texture fixtures. It checks the engine hash, mesh topology, pose and damage timing. It then renders the installed WS2B meshes in Chrome with Babylon.js and the game skinning shader. Download france-render from the workflow run to inspect the 70 PNGs. The close-ups deliberately magnify distant levels of detail to expose missing fingers. At distance only idle units use the static palette in these views. This harness does not measure Android frame times.
 
 The rebuild0 sheet shows the new French uniform at rest, running and aiming from two sides. Both coat panels use the original fabric atlas. The front bends with the leading thigh and the rear moves on two auxiliary bones. The French variant also changes helmet scale, shoulder profile, low ready position, running lean and foot roll.
 
@@ -78,4 +78,33 @@ ja 0 4087 5952 231964
 ja 1 2839 3580 157828
 ja 2 1911 2094 104368
 ja 3 1070 955 57164
+```
+
+### Remaining five infantry grips
+
+The stock0 sheets follow the trigger and support wrists for every rig, including reversed bone order for Germany and Britain. German, British, Soviet and generic hands wrap their respective stocks and have 420, 118, 28 and 14 faces per hand in order of increasing distance. The French support palm has a localized contact adjustment with edge-length regularization. Its original finger topology and trigger hand are retained. Wrist and edge checks detect gaps or unsealed surfaces but do not rule out every contact overlap.
+
+Updated country, level, vertices, triangles and bytes
+
+```
+de 0 5660 8473 322612
+de 1 4025 5554 226616
+de 2 2209 2739 122560
+de 3 1151 1171 62368
+gb 0 8102 13241 468396
+gb 1 3696 5364 209648
+gb 2 1962 2597 109812
+gb 3 964 1251 53832
+ru 0 9686 13346 545060
+ru 1 4875 5423 266592
+ru 2 2911 2668 155792
+ru 3 1186 1123 63720
+fr 0 15297 23238 873740
+fr 1 6281 10145 362412
+fr 2 3023 4378 171428
+fr 3 1492 2076 84128
+* 0 9609 12599 536880
+* 1 4982 5197 270372
+* 2 3040 2605 161604
+* 3 1324 1241 71052
 ```

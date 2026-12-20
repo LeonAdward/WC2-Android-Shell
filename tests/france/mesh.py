@@ -19,12 +19,12 @@ row,texture_area,parts,budgets={
     'de':(128,512*512,4,[(6024,8494,340212),(4367,5630,243490),
                          (2484,2820,136244),(1349,1283,72544)])
 }[country]
-# Finger topology varies by distance. Pin the complete original hand sections.
+# Finger topology varies by distance. Pin the complete refitted hand sections.
 german_hands=[
-    '3e0c3fb7fe4d43145ad8b679979ae270423aba6ebb3805713ba942840c469f65',
-    '1613f41c68f19d5bc63bc46a0e919dc299c79f1c8725952e8b6f0c04bda0c73d',
-    '2792fe501f4951f605089166af39e0a3e7e7225114ec98a1f7d6ac686c8ce18c',
-    '722f964f5c806e4c51d3168164bc2bdc3f46e01cd8140590fec3883bcd7cceb3',
+    '8e0ad742aa2f0843726ffd3be7333a878c6648de4204246d8cbfd85d3c9cbc6c',
+    'eb4e84e6e2df8efc943ca8e511c8a93ffb259a88960e52af8b327bdb934e59c9',
+    'e3063d82830787e3979e0a7a8642e77147d8e7a3409a726bf74683eb3bbd3c95',
+    'e1ab97fd9c3654015835b8a43c00203070eab0a1c5786f7e9d8e15374bda87c7',
 ]
 if country in ('de','gb','*','ru','am','cn','ja'):
     data=Path('installed/assets/Code/infantry_data.js').read_text()
@@ -140,13 +140,14 @@ for level,info in enumerate([model,*model['lods'][1:]]):
         for i,j in zip(face,face[1:]+face[:1]):
             edges[tuple(sorted((positions[i],positions[j])))]+=1
     assert set(counts)=={8,12} and min(counts.values())>=(120 if country=="fr" else [300,100,24,12][level]), (level,counts)
-    if country in ('am','cn','ja'):
+    if country in ('am','cn','ja','gb','de','*','ru'):
         # Every closed section is attached to the correct hand bone. The
         # first cross-section of each palm is centred on its wrist landmark.
         assert all(n==2 for n in edges.values()),(country,level,'unsealed hand')
         for side,bone in enumerate((8,12)):
             ids=sorted(hand_ids[bone])
-            assert counts[bone]==[552,118,28,14][level],(country,level,counts)
+            near=420 if country in ('gb','de','*','ru') else 552
+            assert counts[bone]==[near,118,28,14][level],(country,level,counts)
             cuff=ids[:[8,5,4,3][level]]
             center=[sum(positions[k][j] for k in cuff)/len(cuff) for j in range(3)]
             assert math.dist(center,wrists[side])<1e-6
