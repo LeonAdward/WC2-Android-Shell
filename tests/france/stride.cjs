@@ -24,6 +24,10 @@ for(const info of [model,...model.lods.slice(1)]){
    if(w>0)weights.push({id,w});
    if(w>.65&&(id===22||id===23))tails[id-22]++;
   }
+  if(british && p[1]<.09){
+   const own=p[2]<0?14:18;
+   assert(weights.every(({id})=>id>=own+1&&id<=own+3),info.bin+' cross-leg boot weight');
+  }
   if(p[1]>=.09)continue;
   for(let s=0;s<2;s++){
    const leg=16+4*s;

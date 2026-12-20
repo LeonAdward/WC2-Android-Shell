@@ -126,7 +126,7 @@ async function main() {
   }
   rig.update(now);
   root.scaling.setAll((country==='de' ? 1.20 : 1.24));
-  root.position.x=(index%3-1)*1.9+(country==='de' ? .052 : .192)*Math.cos(root.rotation.y);
+  root.position.x=(index%3-1)*1.9+({ja:0,'*':0,gb:.192,de:.052}[country]??.192)*Math.cos(root.rotation.y);
   root.position.y-=(country==='de' ? .083 : .109);
  }
  scene.activeCameras=[];
@@ -151,7 +151,18 @@ async function main() {
   }
   return rig?.stats||'ready';
  });
- window.statusSheet={stats};
+ // Confirm each camera contains a visible silhouette, even for static LODs.
+ const gl=engine._gl,w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
+ const pixels=new Uint8Array(w*h*4);
+ gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+ const counts=Array(6).fill(0);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=4*(y*w+x);
+  if(pixels[i]<180 || pixels[i+1]<180 || pixels[i+2]<180)
+   counts[Math.floor(2*y/h)*3+Math.floor(3*x/w)]++;
+ }
+ if(counts.some(v=>v<w*h*.003 || v>w*h*.14))throw Error('Unexpected silhouette '+counts);
+ window.statusSheet={stats,counts};
 }
 // World-space joints projected through each of the six active game cameras.
 // Read the uploaded matrices, including the current idle breathing phase.

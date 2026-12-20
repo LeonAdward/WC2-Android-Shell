@@ -1,4 +1,4 @@
-name: French infantry WebGL render
+name: All infantry WebGL render
 on:
   push:
     branches: [qa/fr-infantry-render]

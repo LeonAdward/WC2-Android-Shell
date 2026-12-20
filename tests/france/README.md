@@ -1,8 +1,8 @@
-# French, British and German infantry render regression
+# All infantry WebGL regression
 
 [Download the cumulative overlay](overlay.zip). Use the unpacked WC2 Babylon 7 GUI game assets as the base. Back up the original files and merge the archive at the parent of assets. This is a resource update for a build, not an installer for a signed APK.
 
-The branch workflow installs the archive over the original texture fixtures. It checks the engine hash, mesh topology, pose and damage timing. It then renders the installed WS2B meshes in Chrome with Babylon.js and the game skinning shader. Download france-render from the workflow run to inspect the 22 PNGs. The close-ups deliberately magnify distant levels of detail to expose missing fingers. The two distant levels use the runtime's static palette. This harness does not measure Android frame times.
+The branch workflow installs the archive over the original texture fixtures. It checks the engine hash, mesh topology, pose and damage timing. It then renders the installed WS2B meshes in Chrome with Babylon.js and the game skinning shader. Download france-render from the workflow run to inspect the 51 PNGs. The close-ups deliberately magnify distant levels of detail to expose missing fingers. The two distant levels use the runtime's static palette. This harness does not measure Android frame times.
 
 The rebuild0 sheet shows the new French uniform at rest, running and aiming from two sides. Both coat panels use the original fabric atlas. The front bends with the leading thigh and the rear moves on two auxiliary bones. The French variant also changes helmet scale, shoulder profile, low ready position, running lean and foot roll.
 
@@ -31,3 +31,5 @@ The third German pass places the arm endpoints at the wrists. The mesh test comp
 Follow [the infantry anatomy guidance](../../AGENTS.md) for all nations. The anatomy test samples seven actions at 121 points per rig. It screens segment lengths, symmetry, joint order, flexion and movement using bounds relative to clothed height. The British and German rigs have calibrated wrist landmarks. Other rigs use grip proxies, so their lower arm checks cover stability and approximate symmetry only. Extend the calibrated set and mesh checks when fitting each wrist. Passing these checks alone cannot establish anatomical accuracy.
 
 British battledress has continuous sleeves, wrist landmarks and a level boot sole. The gb-joints0 sheet uses the British leg order. British boots use the standard gait with up to 0.18 lift, unlike the slower greatcoat stride. Sleeve checks still cover 269 poses per arm. There are no greatcoat panels on the British rig.
+
+The cumulative overlay is installed before rendering all eight entries in the infantry mapping. The proportion sheets cover all four mesh levels per rig. Each sheet has six camera views. LOD0 and LOD1 exercise live running and firing, while LOD2 and LOD3 use the game static palette. Every cell must contain a visible silhouette. British boots additionally reject cross-leg bone influences below the ankle. These WebGL checks do not certify every pose or device.
