@@ -6,7 +6,8 @@ const {chromium}=require('playwright-core'),fs=require('fs'),assert=require('nod
   const errors=[];
   page.on('console',m=>{if(m.type()==='error'||m.text().includes('[WC2]')) errors.push([m.text(),m.location().url])});
   page.on('pageerror',e=>errors.push(String(e)));
-  page.on('response',r=>{if(!r.ok())errors.push(r.url())});
+  // Chromium revalidates scripts on the reload between unit and terrain tests.
+  page.on('response',r=>{if(!r.ok() && r.status()!==304)errors.push([r.status(),r.url()])});
   await page.goto('http://127.0.0.1:8323/test.html');
   const data=require('./geometry.json'),results=[];
   const manifest=require('./installed/assets/wc2-static/imported/batch_manifest.json');
