@@ -10,7 +10,7 @@ touch fixture/assets/{index.html,Code/babylon_pixi_compat.js,Code/battleui.js}
 mkdir -p installed
 cp -r ../../app/build/generated/gameAssets installed/assets
 python3 verify.py
-cp test.html installed/assets/
+cp test.html terrain_test.js installed/assets/
 node ../france/test.cjs "$PWD/installed/assets"
 node ../france/pose.cjs "$PWD/installed/assets"
 for country in de gb ru fr '*' am cn ja;do python3 ../france/mesh.py "$country";done

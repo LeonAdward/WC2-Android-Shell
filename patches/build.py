@@ -1,5 +1,6 @@
 """Bake the Android overlay from WC2 Babylon 7 GUI and Grip10. No APK output."""
 import hashlib,sys,zipfile
+import terrain_ground,terrain_shader,terrain_viewer
 from pathlib import Path
 here=Path(__file__).parent
 def read(z,name):
@@ -121,7 +122,15 @@ def forward_launcher(blob):
     assert offset==len(data)
     return data
 
-def main(apk,grip,dest):
+def main(apk,grip,dest,atlas=None):
+    # Rebuilding code alone can reuse the approved visual data.
+    path='wc2-world3d/relief.bin'
+    if atlas:
+        relief=Path(atlas).read_bytes()
+    else:
+        with zipfile.ZipFile(here/'WC2_CombinedArms.zip') as previous:
+            relief=read(previous,path)
+    if relief[:4]!=b'WFR1':raise ValueError('invalid relief atlas')
     assert hashlib.sha256(Path(grip).read_bytes()).hexdigest()=='b2cc0ef6fdc35df54448d336aaa3d847f24340e1ed9ea39ccdd52cf1b93cccb1'
     with zipfile.ZipFile(apk) as base,zipfile.ZipFile(grip) as patch:
         code=('ai_strategy_planner.js babylon-gui-license.md babylon.gui.min.js babylon_hud.js background_resources.js conquest_preload.js conquest_ui.js gamecore.js native_cards_v25.js native_carrier_v25.js native_save_ui.js original_map_loader.js port.js rts_air_visuals.js wc2_map_symbols.js xml_loader.js').split()
@@ -130,12 +139,21 @@ def main(apk,grip,dest):
         for n,func in [('babylon_battle3d.js',viewer),('battleui.js',battle),('rts_air_visuals.js',air),('native_cards_v25.js',cards)]:
             path='Code/'+n
             assets[path]=func(assets[path].decode()).encode()
+        for name,apply in [('babylon_battle3d',terrain_shader.viewer),
+                           ('babylon_battle3d',terrain_ground.viewer),
+                           ('babylon_battle3d',terrain_viewer.viewer),
+                           ('rts_air_visuals',terrain_ground.air),
+                           ('wc2_map_symbols',terrain_ground.symbols)]:
+            target='Code/'+name+'.js'
+            assets[target]=apply(assets[target].decode()).encode()
+        assets['wc2-world3d/relief.bin']=relief
+        assets['wc2-world3d/relief-sources.md']=(here/'geo15'/'README.md').read_bytes()
         launcher='wc2-static/imported/wc2uv3_panzerwerfer_42.lod0.bin'
         assets[launcher]=forward_launcher(read(base,launcher))
         html=assets['index.html'].decode()
         marker='<script src="Code/babylon_battle3d.js" defer></script>'
         tags=''
-        for n in ['attack_mounts.js','unit_attacks.js']:
+        for n in ['attack_mounts.js','unit_attacks.js','terrain_relief.js']:
             assets['Code/'+n]=(here/'units'/'Code'/n).read_bytes()
             tags+='<script src="Code/'+n+'" defer></script>'
         assets['index.html']=update(html,marker,tags+marker).encode()

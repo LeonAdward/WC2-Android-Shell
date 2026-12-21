@@ -23,7 +23,7 @@ jobs:
       - name: Confirm approved main revision and install test harness only
         run: |
           git -C production rev-parse HEAD
-          git -C production merge-base --is-ancestor 89f6d4cd16bee0d9af2206d2c51ed9511fe4af27 HEAD
+          git -C production merge-base --is-ancestor 9fe8602508d8381ae25970f6cf70e7f90bfcdf70 HEAD
           cp -r regression/tests/units regression/tests/france production/tests/
           cmp production/patches/WC2_CombinedArms.zip regression/patches/WC2_CombinedArms.zip
       - uses: actions/setup-java@v4

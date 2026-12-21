@@ -3,3 +3,4 @@ renders/
 installed/
 fixture/
 fixture.apk
+__pycache__/

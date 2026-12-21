@@ -34,5 +34,13 @@ const {chromium}=require('playwright-core'),fs=require('fs'),assert=require('nod
   }
   fs.writeFileSync('renders/summary.json',JSON.stringify(results,null,2));
   console.log('PASS',results.length,'mesh variants',results.length*4,'WebGL frames');
+  await page.reload();
+  await page.addScriptTag({url:'terrain_test.js'});
+  const {rows,images}=await page.evaluate(()=>terrainQA());
+  assert.deepEqual(errors,[]);
+  assert.equal(Object.keys(images).length,6);
+  for(const [name,png] of Object.entries(images))fs.writeFileSync('renders/'+name+'.png',Buffer.from(png,'base64'));
+  fs.writeFileSync('renders/terrain.json',JSON.stringify(rows,null,2));
+  console.log('PASS WebGL terrain lighting, LOD, tint, selection and coast',rows);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
