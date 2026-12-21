@@ -5,25 +5,24 @@
 
 async function terrainQA() {
  const atlas = await (await fetch('wc2-world3d/relief.bin')).arrayBuffer();
- // A streamed neighbour must reveal the flat underlay on both sides
- // before its raised edge disappears. Also cover the first/last column.
- for(const id of [1,35,294,665]){
-  const tiles=new Map(),backdrops=new Map();
-  const v={visualTerrain:()=>atlas,tiles,_residentGround:{backdrops}};
-  const key='hd-'+id;
-  for(const k of [id,id-1,id+1,id-35,id+35]){
-   if(k<1||k>665||Math.abs((id-1)%35-(k-1)%35)>1)continue;
-   const name='hd-'+k;
-   tiles.set(name,{tileIndex:k,tileX:(k-1)%35,tileZ:Math.floor((k-1)/35),key:name,mesh:{isEnabled:()=>true}});
-   backdrops.set(name,{setEnabled(value){this.active=value;}});
-  }
-  WC2Relief.syncBackdrop(v,tiles.get(key),true);
-  check(backdrops.get(key).active===false,'flat paper beneath complete relief');
-  const neighbor=tiles.get('hd-'+(id>35?id-35:id+35));
-  WC2Relief.syncBackdrop(v,neighbor,false);
-  check(backdrops.get(key).active&&backdrops.get(neighbor.key).active,'streaming underlay missing');
-  WC2Relief.syncBackdrop(v,neighbor,true);
-  check(!backdrops.get(key).active,'underlay retained after streaming');
+ // The temporary mesh has real elevations and goes away on HD admission.
+ {
+  const v=Object.create(viewer),scene=new B.Scene(engine),streaming=new Map();
+  const areas=[];for(const k of [3204,3265,3339])areas[k]={enabled:true};
+  const mark={getUint16:()=>3297},key='hd-214';
+  Object.assign(v,{scene,tiles:new Map(),_residentGround:{streaming},
+   visualTerrain:()=>atlas,cameraAltitude:()=>8,
+   getRequiredHdTiles:()=>[{key,i:3,j:6}],
+   battle:{mark,game:{id:'conquest_1',areas},geometry:{mapWidth:35480,mapHeight:19200,tileCols:35,markScale:8,tileSize:1024,markWidth:4435}}});
+  v.syncStreamingTerrain();
+  const m=streaming.get(key);
+  check(m?.getTotalIndices()===24576,'enclosed neutral terrain missing');
+  const y=m.getVerticesData('position').filter((_,i)=>i%3===1);
+  check(Math.max(...y)-Math.min(...y)>.01,'flat streaming mesh');
+  v.tiles.set(key,{mesh:{isEnabled:()=>true}});
+  v.syncStreamingTerrain();
+  check(!streaming.size&&m.isDisposed(),'duplicate terrain beneath HD');
+  scene.dispose();
  }
  const images = {}, rows = [];
  engine.setSize(960, 600);

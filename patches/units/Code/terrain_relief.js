@@ -92,30 +92,6 @@
   return sample(surface?.heights||new Uint16Array(data,offset,vertices),surface?.flags,surface?.level||0,
    (px-x*size)*64/Math.min(size,width-x*size),(pz-z*size)*64/Math.min(size,height-z*size));
  }
- // Leave a flat underlay at transitions to a streaming tile. Otherwise
- // oblique views see the clear colour between the coast and flat paper.
- function syncBackdrop(viewer,tile,enabled){
-  const back=viewer._residentGround?.backdrops;
-  if(!back)return;
-  if(!viewer.visualTerrain()){back.get(tile.key)?.setEnabled(!enabled);return;}
-  if(tile._reliefBackdrop===enabled)return;
-  tile._reliefBackdrop=enabled;
-  const id=tile.tileIndex;
-  const shown=k=>k===id?enabled:viewer.tiles.get('hd-'+k)?.mesh?.isEnabled();
-  const sync=k=>{
-   const base=back.get('hd-'+k);
-   if(!base)return;
-   const col=(k-1)%cols;
-   const interior=shown(k)&&(!col||shown(k-1))&&(col===cols-1||shown(k+1))&&
-     (k<=cols||shown(k-cols))&&(k>cols*(rows-1)||shown(k+cols));
-   base.setEnabled(!interior);
-  };
-  sync(id);
-  if(tile.tileX)sync(id-1);
-  if(tile.tileX<cols-1)sync(id+1);
-  if(tile.tileZ)sync(id-cols);
-  if(tile.tileZ<rows-1)sync(id+cols);
- }
  function lod(viewer){
   const alt=viewer.cameraAltitude(),previous=viewer._visualLod;
   if(alt>(previous===2?19:21))return 2;
@@ -138,5 +114,5 @@
    tile._surfaceVersion=++viewer._terrainVisibilityEpoch;
   }
  }
- global.WC2Relief={directory,install,heightAt,update,lod,syncBackdrop};
+ global.WC2Relief={directory,install,heightAt,update,lod};
 })(window);
