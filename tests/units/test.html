@@ -118,7 +118,7 @@ async function checkUnit(file,info){
    speed:sortie?149:800,planeX:sortie?48:-180,endX:620,impacted:false};
   if(sortie)flight.sortie={scale:.012,departureHeight:.08,attackRise:.81,origin:[0,0],
    length:220,dx:1,dy:0,offset:0,slope:0,curvature:0,approach(){},groundRoll:20,
-   takeoffDistance:46,takeoffProfile:{climb:.61},outDistance:297,turnDistance:152,finalApproach:90};
+   takeoffDistance:46,takeoffProfile:{climb:.61,pitch:.235,align:.12},outDistance:297,turnDistance:152,finalApproach:90};
   viewer._airVisuals=new Map([[flight,root]]);
   battle.nativeAirCardAnimations=[flight];
   const start=performance.now();
@@ -133,7 +133,7 @@ async function checkUnit(file,info){
     if(capture)await capture();
    }
    check(flight.fireCount===10&&pass?.shots.length===10,'ten live tracers');
-   check(pass.shots.every((s,i)=>s.hit&&!s.hit.blast&&(!i||s.at>pass.shots[i-1].at)),'merged or explosive strafing rounds');
+   check(pass.shots.every((s,i)=>s.hit&&Number.isFinite(s.origin.length())&&!s.hit.blast&&(!i||s.at>pass.shots[i-1].at)),'merged or explosive strafing rounds');
    check(hits===1,'fighter settlement '+hits);
    check(flight.strafeSegments.length===10,'flight threshold count');
    api.tick(viewer,start+elapsed+1200);
