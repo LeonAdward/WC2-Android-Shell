@@ -29,3 +29,16 @@ python3 patches/build.py WC2_Babylon_7_GUI.apk WC2_Grip10_Overlay.zip patches/WC
 ```
 
 非步兵射击使用现有战斗结算，航母、运输机分别沿用出击和空投。仅在可见的战场模型上播放。测试分支 `qa/fr-infantry-render` 的 `tests/units` 保留 WebGL 回归检查。
+
+## 地形与地块着色
+
+整合包内的 `assets/wc2-world3d/relief.bin` 仅用于原尺寸世界地图的显示。地表图片、地块归属、国界和飞行消耗仍由原游戏资源和规则决定。地形高度采用近似配准的真实高程，经压缩、海岸过渡和驻地平整处理。中远景减弱坡面明暗，在平缓区域减少三角形，保留海岸和相邻地形的公共边。点选、地面单位和建筑按当前三角网取高。
+
+常规重建使用上面的三参数命令，复用仓库整合包中的地形数据。如需重新生成，先按[来源、配准与误差说明](patches/geo15/README.md)生成 `dem15.npy`，然后在仓库根目录运行以下命令。
+
+```sh
+python3 patches/bake_relief.py WC2_Babylon_7_GUI.apk dem15.npy relief.bin
+python3 patches/build.py WC2_Babylon_7_GUI.apk WC2_Grip10_Overlay.zip patches/WC2_CombinedArms.zip relief.bin
+```
+
+测试分支的 `tests/units` 对 Gradle 合并后的 665 块地形检查共享边、各档三角形和采样高度，并用 Babylon.js 在 Chromium 中绘制两块地形的三档视图。测试场景使用简化配色，完整地图和 Android 性能需要另行验证。
