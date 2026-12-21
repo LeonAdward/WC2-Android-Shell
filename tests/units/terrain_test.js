@@ -4,6 +4,38 @@
 'use strict';
 
 async function terrainQA() {
+ // Sample the real flag-border shader on a white background.
+ {
+  engine.setSize(128,64);
+  const scene=new B.Scene(engine);
+  scene.clearColor=new B.Color4(1,1,1,1);
+  const cam=new B.FreeCamera('stroke',new V(0,0,-2),scene);
+  cam.mode=B.Camera.ORTHOGRAPHIC_CAMERA;
+  cam.orthoLeft=-1;cam.orthoRight=1;cam.orthoBottom=-1;cam.orthoTop=1;
+  const mesh=new B.Mesh('stroke',scene),v=new B.VertexData();
+  v.positions=[-1,-1,0,1,-1,0,-1,1,0,1,1,0];
+  v.uvs=[0,1,0,1,0,1,0,1];v.uvs2=[-1,0,1,0,-1,0,1,0];
+  v.indices=[0,1,2,2,1,3];v.applyToMesh(mesh);
+  const mat=new B.ShaderMaterial('stroke',scene,'wc2FlagBorder',{
+   attributes:['position','uv','uv2'],uniforms:['worldViewProjection','flagViewBlend'],
+   samplers:['countryFlagLookupTexture'],needAlphaBlending:true});
+  mesh.material=mat;mat.backFaceCulling=false;mat.setFloat('flagViewBlend',1);
+  const data=new Uint8Array(128*64*4);data.set([1,0,0,255,2,0,0,255]);
+  const lookup=B.RawTexture.CreateRGBATexture(data,128,64,scene,false,false,B.Texture.NEAREST_SAMPLINGMODE);
+  mat.setTexture('countryFlagLookupTexture',lookup);
+  await mat.forceCompilationAsync(mesh);
+  scene.render();
+  const row=await engine.readPixels(0,32,128,1);
+  const ink=i=>255-row[i*4];
+  check(ink(63)>165&&ink(63)<180&&ink(0)<2&&ink(32)>32,'stroke centre and feather');
+  for(let i=0;i<64;i++){
+   check(Math.abs(ink(i)-ink(127-i))<=1,'asymmetric national border');
+   if(i)check(ink(i)>=ink(i-1)-1,'border gradient inversion');
+  }
+  data[4]=1;lookup.update(data);scene.render();
+  check((await engine.readPixels(63,32,1,1))[0]===255,'internal border');
+  scene.dispose();
+ }
  const atlas = await (await fetch('wc2-world3d/relief.bin')).arrayBuffer();
  // The temporary mesh has real elevations and goes away on HD admission.
  {
