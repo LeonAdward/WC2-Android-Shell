@@ -85,3 +85,28 @@ def viewer(s):
     insert('     // Babylon\'s forceCompilationAsync can recursively poll isReady() with\n',
            '     this.bindTerrainRelief(mesh,mat);\n', before=True)
     return s
+
+
+def flag_stroke(s):
+    """Keep an opaque-looking centre with two feathered shoulders on the flag layer."""
+    def change(old, new, count=1):
+        nonlocal s
+        if s.count(old) != count:
+            raise ValueError('Flag stroke hook mismatch: ' + old)
+        s = s.replace(old, new)
+
+    # At overview scale the previous eight-unit half-width could fit into
+    # a single pixel. Widen the ribbon and taper its opacity quadratically.
+    change('const width=8/K;', 'const halfStroke=18,width=halfStroke/K;')
+    for direction in (-1, 1):
+        x, z = ('-', '+') if direction < 0 else ('+', '-')
+        change(f'p[0]{x}nz*8,p[1]{z}nx*8', f'p[0]{x}nz*halfStroke,p[1]{z}nx*halfStroke')
+    for decl, prefix, varying in [('float', '', ''), ('let', 'uniforms.', 'fragmentInputs.')]:
+        change(f'{decl} alpha=0.52*{prefix}flagViewBlend*(1.0-smoothstep(0.0,1.0,length({varying}ribbon)));',
+               f'{decl} shoulder=1.0-smoothstep(0.0,1.0,length({varying}ribbon));\n'
+               f'   {decl} alpha=0.68*{prefix}flagViewBlend*shoulder*shoulder;')
+    # The closer view stores a symmetric one-based distance in the zone map.
+    change('Stronger 52% centreline', 'Symmetric 68% centreline')
+    change('borderOpacity=0.52*smoothstep(0.0,1.0,(5.0-hop)/4.0)*landCoverage;',
+           'borderOpacity=0.68*pow(smoothstep(0.0,1.0,(5.0-hop)/4.0),2.0)*landCoverage;',2)
+    return s

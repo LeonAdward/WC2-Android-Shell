@@ -140,6 +140,7 @@ def main(apk,grip,dest,atlas=None):
             path='Code/'+n
             assets[path]=func(assets[path].decode()).encode()
         for name,apply in [('babylon_battle3d',terrain_shader.viewer),
+                           ('babylon_battle3d',terrain_shader.flag_stroke),
                            ('babylon_battle3d',terrain_ground.viewer),
                            ('babylon_battle3d',terrain_viewer.viewer),
                            ('rts_air_visuals',terrain_ground.air),
