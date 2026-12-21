@@ -8,7 +8,7 @@
  const local=port=>V.FromArray(port).scale(.001);
  const styles={
   // wind-up, last impact, recoil distance, pitch, naval arc, flash radius
-  panzer:[98,520,.022,.024,0,.052],
+  panzer:[98,850,.022,.024,0,.052],
   tank:[155,610,.054,.052,0,.088],
   heavytank:[184,700,.063,.061,0,.113],
   artillery:[188,820,.058,.055,0,.102],
@@ -170,16 +170,44 @@
   mesh.alphaIndex=smoke?0:1;
   return mesh;
  }
+ // Reuse the radial smoke mesh for an irregular column. The lower puffs
+ // drift apart while the hot centre rises, then the edges disperse.
+ const smokePuffs=[
+  // delay, lateral offset, lift, radius, opacity
+  [0,0,.74,1.18,.83],[78,-.61,1.29,.97,.70],[125,.64,1.16,.91,.68],[182,.14,2.1,1.04,.62]
+ ];
+ function plume(h,age){
+  const r=h.radius;
+  for(let i=0;i<h.cloud.length;i++){
+   const [delay,side,lift,width,alpha]=smokePuffs[i],mesh=h.cloud[i];
+   const u=clamp((age-delay)/(h.life-delay));
+   const spread=Math.sqrt(u);
+   const center=h.point.add(h.right.scale(r*(side*spread+.30*u*u)));
+   center.y+=r*(.07+lift*spread);
+   orb(mesh,center,r*width*(.24+1.04*spread),alpha*clamp(8*u)*(1-u*u)**2);
+   mesh.rotation.z=1.7*i+(i%2?-.54:.42)*u;
+   mesh.material.emissiveColor.setAll(.65+1.65*u);
+  }
+ }
  function impact(c,shot,now){
   if(shot.hit)return;
   const blast=explosive(c.spec),v=c.viewer;
   const hit={viewer:v,air:true,fx:[],point:c.target,started:now,blast,
    radius:blast?Math.min(.32,Math.max(.115,c.style[5]*2.45*c.scale)):.054};
+  const strong=['tank','heavytank','artillery','rocket'].includes(c.kind);
+  hit.life=strong?(c.kind==='rocket'?820:1080):blast?390:86;
+  if(strong)hit.radius*=c.kind==='rocket'?1.22:1.43;
   shot.hit=hit;
   hit.core=shape(hit,'impact-core','hot');
   if(blast){
    hit.flame=burst(hit,false);
    hit.smoke=burst(hit,true);
+   if(strong){
+    hit.right=v.camera?.getDirection(B.Axis.X)||B.Axis.X;
+    const layers=c.kind==='rocket'||v._wc2CachedPressure==='critical'?2:4;
+    hit.cloud=[hit.smoke];
+    while(hit.cloud.length<layers)hit.cloud.push(burst(hit,true));
+   }
    if(!c.sounded){
     c.sounded=true;
     try{new Audio('wc2/exp.wav').play()?.catch?.(()=>{});}catch(_){}
@@ -190,16 +218,19 @@
  }
  function updateHits(v,now){
   for(const h of v._unitImpacts||[]){
-   const u=clamp((now-h.started)/(h.blast?390:86)),r=h.radius,p=h.point;
-   if(u>=1||h.core?.isDisposed()||v.isStrategicOverview()){
+   const age=now-h.started,r=h.radius,p=h.point;
+   const u=clamp(age/(h.cloud?435:h.life));
+   if(age>=h.life||h.core?.isDisposed()||v.isStrategicOverview()){
     for(const m of h.fx)m.dispose(false,true);
     v._unitImpacts.delete(h);continue;
    }
    orb(h.core,p,r*(.57+u)*(1-u)**4,1-u);
    orb(h.sparks,p,r*(.6+1.25*wave(u))*(1-u),1-u);
    if(h.blast){
-    orb(h.flame,p.add(new V(0,r*u*.46,0)),r*(.42+.68*wave(u))*(1-u*u),.87*(1-u));
-    orb(h.smoke,p.add(new V(0,r*u*1.64,0)),r*(.27+1.19*Math.sqrt(u)),.56*wave(u));
+    orb(h.flame,p.add(new V(0,r*u*.46,0)),r*(.42+.68*wave(u))*(1-u*u),
+     h.cloud?clamp(1.24-1.24*u):.87*(1-u));
+    if(h.cloud)plume(h,age);
+    else orb(h.smoke,p.add(new V(0,r*u*1.64,0)),r*(.27+1.19*Math.sqrt(u)),.56*wave(u));
    }
   }
  }
@@ -281,7 +312,8 @@
   // Strafing intervals can be shorter than tracer flight. Keep earlier shots.
   const pass=v._unitAttacks?.get(root);
   if(kind==='fighter'&&pass?.kind===kind&&pass.uid===root._wc2UnitUid){
-   const at=now-pass.started;
+   // If two thresholds were crossed in one frame, separate their flashes.
+   const at=Math.max(now-pass.started,pass.shots[pass.shots.length-1].at+30);
    pass.shots.push({at,end:at+style[1],port:local(spec.ports[sequence%spec.ports.length]),
     flash:shape(pass,'muzzle-core','hot'),jet:shape(pass,'muzzle-jet','amber'),tracer:shape(pass,'flight','hot')});
    pass.style=[...style];pass.style[1]+=at;
@@ -300,11 +332,12 @@
     console.warn('[WC2] private barrel unavailable',file,error);
    }
    const ports=spec.ports;
-   const count=kind==='panzer'&&!spec.cannon?3:kind==='fighter'?1:ports.length;
+   const count=kind==='panzer'?5:kind==='fighter'?1:ports.length;
    const launch=['aircraftcarrier','bomber','transportplane'].includes(kind);
+   const interval=kind==='panzer'?125:kind==='rocket'?112:86;
    for(let i=0;i<count;i++){
-    const at=style[0]+i*(kind==='rocket'?112:kind==='panzer'?84:86);
-    const end=style[1]-(count-1-i)*(kind==='rocket'?112:kind==='panzer'?84:86);
+    const at=style[0]+i*interval;
+    const end=style[1]-(count-1-i)*interval;
     const shot={at,end,port:local(ports[(sequence+i)%ports.length])};
     // The first ground projectile leaves before recoil. Do not let the
     // frame interval move its launch point along the recoiling barrel.
@@ -333,6 +366,8 @@
   }
   const p=t/duration;
   const finish=clamp((1-p)*5);
+  // Bound cumulative recoil during rapid fire.
+  if(kind==='fighter'||kind==='panzer')kick=Math.min(1.35,kick);
   kick*=finish;
   const load=delay?wave(t/delay):0;
   let z=pitch*(kick-.21*load),x=0,y=0,dx=-travel*kick;
@@ -376,7 +411,7 @@
    shot.origin??=muzzle;
    const a=shot.origin,dir=target.subtract(a),distance=dir.length();
    const water=kind==='submarine';
-   const glow=clamp(1-elapsed/(kind==='fighter'?78:139));
+   const glow=clamp(1-elapsed/(kind==='fighter'?58:kind==='panzer'?90:139));
    orb(shot.flash,muzzle,size*.66*glow,1);
    const axis=dir.scale(1/Math.max(.0001,distance));
    const horizontal=Math.hypot(dir.x,dir.z);

@@ -4,6 +4,7 @@
 <script>window.WC2Hud={ArtCache:{registerImageCacheProvider(){}}};</script>
 <script src="Code/babylon.js"></script>
 <script src="Code/battleui.js"></script>
+<script src="Code/native_cards_v25.js"></script>
 <script src="Code/infantry_data.js"></script>
 <script src="Code/infantry.js"></script>
 <script src="Code/attack_mounts.js"></script>
@@ -110,6 +111,36 @@ async function checkUnit(file,info){
  body.parent=enemy;body.renderingGroupId=1;
  viewer.meshes.set(2,{unit:enemy});
  viewer._importedStaticModels.set('enemy',{parts:[{sourceGeometry:body.geometry}]});
+ async function strafe(sortie,step,capture){
+  let hits=0,elapsed=0,pass;
+  const flight={...entry,callbacks:{onImpact(){hits++}},fireCount:0,arrived:false,
+   _attackPass:0,_airImpacts:new Map(),plane:{position:{}},t:0,zoom:1,particles:[],
+   speed:sortie?149:800,planeX:sortie?48:-180,endX:620,impacted:false};
+  if(sortie)flight.sortie={scale:.012,departureHeight:.08,attackRise:.81,origin:[0,0],
+   length:220,dx:1,dy:0,offset:0,slope:0,curvature:0,approach(){},groundRoll:20,
+   takeoffDistance:46,takeoffProfile:{climb:.61},outDistance:297,turnDistance:152,finalApproach:90};
+  viewer._airVisuals=new Map([[flight,root]]);
+  battle.nativeAirCardAnimations=[flight];
+  const start=performance.now();
+  Object.defineProperty(performance,'now',{configurable:true,value:()=>start+elapsed});
+  try{
+   while(elapsed<(sortie?1200:830)){
+    elapsed+=step;
+    battle.tickNativeAirCardAnimation(step/1000);
+    viewer.updateAirCardModels();
+    pass=viewer._unitAttacks?.get(root)||pass;
+    api.tick(viewer,start+elapsed);
+    if(capture)await capture();
+   }
+   check(flight.fireCount===10&&pass?.shots.length===10,'ten live tracers');
+   check(pass.shots.every((s,i)=>s.hit&&!s.hit.blast&&(!i||s.at>pass.shots[i-1].at)),'merged or explosive strafing rounds');
+   check(hits===1,'fighter settlement '+hits);
+   check(flight.strafeSegments.length===10,'flight threshold count');
+   api.tick(viewer,start+elapsed+1200);
+   check(!viewer._unitImpacts.size&&!viewer._unitAttacks.size,'strafing leak');
+   return pass.shots.length;
+  }finally{delete performance.now;}
+ }
  const frames=[];
  async function draw(){
   scene.render();await scene.whenReadyAsync();scene.render();
@@ -171,7 +202,16 @@ async function checkUnit(file,info){
  }
  api.tick(viewer,t+c.style[1]+34);
  await draw();
- api.tick(viewer,t+c.style[1]+500);
+ if(kind==='panzer'){
+  check(c.shots.length===5&&c.shots.every((s,i)=>s.hit&&(!i||s.at>c.shots[i-1].at)),'five distinct rounds');
+ }
+ if(['tank','heavytank','artillery','rocket'].includes(kind)){
+  api.tick(viewer,t+c.style[1]+500);
+  const hit=c.shots[c.shots.length-1].hit;
+  check(hit.cloud.length>=2&&hit.cloud.every(m=>m.isVisible&&m.material.alpha>0&&m.position.y>hit.point.y),'no rising smoke');
+  check(!hit.flame.isVisible,'late flame');
+ }
+ api.tick(viewer,t+c.style[1]+1200);
  check(!viewer._unitImpacts?.size,'impact leaked');
  check(!viewer._unitAttacks.size&&!root._wc2VehicleMotion&&c.fx.every(m=>m.isDisposed()),'leaked animation');
  check(root.getPivotMatrix().isIdentity()&&mesh.isVisible,'pose not restored');
@@ -208,7 +248,12 @@ async function checkUnit(file,info){
   check(!limit||curves[0].height<curves[1].height&&curves[1].height<curves[2].height,'range response '+file);
   api.clear(viewer);
  }
+ let shots=c.shots.length;
+ if(kind==='fighter'){
+  shots=await strafe(true,16);
+  check(await strafe(false,60)===shots,'card and sortie mismatch');
+ }
  scene.dispose();
- return {frames,curves,vertices:n,triangles:k/3,shots:c.shots.length,barrel:c.tubes?.length||0};
+ return {frames,curves,vertices:n,triangles:k/3,shots,barrel:c.tubes?.length||0};
 }
 </script>

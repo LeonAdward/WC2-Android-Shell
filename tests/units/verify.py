@@ -35,3 +35,4 @@ import wave
 with wave.open(str(root/'wc2'/'exp.wav'),'wb') as out:
     out.setparams((1,2,8000,0,'NONE',''))
     out.writeframes(bytes(800))
+(root/'wc2'/'machine_gun.wav').write_bytes((root/'wc2'/'exp.wav').read_bytes())

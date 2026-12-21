@@ -54,6 +54,7 @@ def battle(s):
     s=update(s,"// CFight::RenderAttackResults: always play the ORIGINAL big-map explosion.","// A timed shot already supplies its own impact.")
     return s
 def air(s):
+    s=update(s,"!entry.departureDeck&&parked?._wc2UnitUid===entry.callbacks.unitUid","!entry.departureDeck&&parked&&parked._wc2UnitUid===entry.callbacks.unitUid")
     s=update(s,' const country=this.battle.game.currentCountry||this.battle.game.player;', ''' const origin=this.battle.game.areas[entry.callbacks?.sourceId];
  const unit=origin?.armies?.find(u=>u.uid===entry.callbacks?.unitUid);
  const country=(unit&&this.unitDisplayCountry(origin,unit))||this.battle.game.currentCountry||this.battle.game.player;''')
@@ -77,6 +78,16 @@ def air(s):
     return s
 
 def cards(s):
+    s=update(s,"""   // CBomber actionType=1: original firing threshold & per-shot position.
+   while(a.fireCount<5&&a.planeX>targetX+(-55+a.fireCount*25)/a.zoom){""","""   // Spread ten rounds along the inbound leg. A short sortie has no
+   // room for fixed map offsets, so scale the firing window with speed.
+   // Keep the existing single onImpact callback and counterfire timing.
+   const rounds=10,spacing=a.sortie?.060:.040;
+   const lead=a.sortie?Math.min(42,a.sortie.length*.22):0;
+   const last=targetX-lead-a.speed*(a.sortie?.198:.12);
+   while(a.fireCount<rounds&&a.planeX>=last-(rounds-1-a.fireCount)*spacing*a.speed){""")
+    s=update(s,"const spread=(a.fireCount-2)*8/a.zoom;",
+        "const spread=(a.fireCount/(rounds-1)-.5)*32/a.zoom;")
     return update(s,"this.spawnNativeAirImpact(a,'effect_airstrike.xml',x,y);",
         "if(!a._airImpacts)this.spawnNativeAirImpact(a,'effect_airstrike.xml',x,y);")
 
