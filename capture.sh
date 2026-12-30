@@ -37,5 +37,8 @@ timeout 18 adb shell input swipe 789 314 789 314 10500 || :
 snap hit 3
 tap 751 522
 snap end 12
-tap 508 315
-snap world 23
+tap 390 325
+snap switching 3
+snap world 48
+adb shell input swipe 80 320 160 320 1850 || :
+snap moved 9
