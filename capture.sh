@@ -3,25 +3,15 @@ pkg=$(awk -F"'" '/^package:/{print $2}' /tmp/info)
 act=$(awk -F"'" '/^launchable-activity:/{print $2;exit}' /tmp/info)
 adb logcat -c
 adb shell am start -n "$pkg/$act"
-for mode in play settings multi; do
- sleep 70
- adb shell screenrecord --bit-rate 3000000 --time-limit 24 /sdcard/$mode.mp4 &
- pid=$!
- case "$mode" in
- play) y=208;;
- settings) y=275;;
- multi) y=343;;
- esac
- sleep 3
- adb shell input tap 640 "$y"
- sleep 9
- adb exec-out screencap -p >frames/$mode.png
- sleep 8
- adb exec-out screencap -p >frames/$mode-end.png
- wait "$pid" || :
- adb pull /sdcard/$mode.mp4 frames/
- if [ "$mode" != multi ]; then
-  adb shell am force-stop "$pkg"
-  adb shell am start -n "$pkg/$act"
- fi
+sleep 79
+snap(){ sleep 6; adb exec-out screencap -p >"frames/$1.png"; }
+adb shell input tap 640 275
+snap base
+for i in 1 2 3 4 5 6; do
+ adb shell input swipe 612 481 612 188 1550
+ snap scroll$i
 done
+for i in 1 2 3 4; do adb shell input swipe 612 120 612 510 250; sleep 2; done
+snap top
+adb shell input tap 833 482
+snap gamepad
