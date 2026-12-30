@@ -5,28 +5,28 @@ adb logcat -c
 adb shell am start -n "$pkg/$act"
 sleep 79
 snap(){ sleep 6; adb exec-out screencap -p >"frames/$1.png"; }
-adb shell screenrecord --bit-rate 1800000 --time-limit 106 /sdcard/play60.mp4 &
+adb shell screenrecord --bit-rate 1800000 --time-limit 125 /sdcard/play61.mp4 &
 pid=$!
 sleep 3
 adb shell input tap 640 208
 snap create
-adb shell input tap 65 94
-snap warrior
-adb shell input tap 160 92
-snap mage
 adb shell input tap 640 548
-snap next
-sleep 5
+snap options
+adb shell input tap 235 455
+snap female
 adb shell input tap 640 548
-snap next2
-sleep 12
-snap post
-adb shell input tap 640 548
-snap start
-sleep 10
-adb shell input swipe 176 450 245 405 2000
+snap prompt
+adb shell input tap 495 404
+snap confirm
+sleep 16
+snap loaded
+sleep 15
+snap stage
+adb shell input swipe 175 450 245 395 2300
 snap move
-adb shell input tap 1120 456
-snap action
+adb shell input tap 1120 455
+snap hit
+sleep 10
+snap end
 wait $pid || :
-adb pull /sdcard/play60.mp4 frames/
+adb pull /sdcard/play61.mp4 frames/
