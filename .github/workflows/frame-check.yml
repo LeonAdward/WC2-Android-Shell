@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [35]
+        api: [34]
         aim: [auto, manual]
     runs-on: ubuntu-latest
     timeout-minutes: 18
@@ -42,15 +42,15 @@ jobs:
           sdkmanager "emulator" "system-images;android-${{ matrix.api }};google_apis;x86_64" >/tmp/sdk.log
           echo no | avdmanager create avd -n game -k "system-images;android-${{ matrix.api }};google_apis;x86_64"
           echo 'disk.dataPartition.size=10G' >> ~/.android/avd/game.avd/config.ini
-          "$ANDROID_HOME/emulator/emulator" -avd game -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 5120 -cores 4 -skin 586x1280 -partition-size 10240 -camera-back none -camera-front none >/tmp/emu.log 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd game -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -memory 5120 -cores 4 -skin 396x864 -partition-size 10240 -camera-back none -camera-front none >/tmp/emu.log 2>&1 &
           trap 'tail -20 /tmp/emu.log' ERR
           timeout 200 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null|grep -q 1;do sleep 3;done'
           adb shell getprop ro.product.cpu.abilist
           adb shell getprop ro.dalvik.vm.native.bridge
           adb shell dumpsys webviewupdate | head
           adb shell df -h /data
-          adb shell wm size 586x1280
-          adb shell wm density 240
+          adb shell wm size 396x864
+          adb shell wm density 160
           adb shell input keyevent 82
           adb install --no-streaming -r -g original.apk
           bash capture.sh ${{ matrix.aim }}

@@ -1,37 +1,41 @@
 set -eu
 pkg=$(awk -F"'" '/^package:/{print $2}' /tmp/info)
 act=$(awk -F"'" '/^launchable-activity:/{print $2;exit}' /tmp/info)
+mode=$1
 adb logcat -c
-snap(){ sleep "$2"; adb exec-out screencap -p >"frames/$1.png"; }
-for mode in "$1"; do
- adb shell settings put secure immersive_mode_confirmations confirmed
- adb shell pm clear "$pkg"
- adb shell am start -n "$pkg/$act"
- sleep 11
- adb shell input tap 930 287
- snap "$mode-home" 5
- adb shell screenrecord --bit-rate 1200000 --time-limit 165 /sdcard/open.mp4 &
- pid=$!
- adb shell input tap 670 205
- snap "$mode-class" 6
- adb shell input tap 60 73
- snap "$mode-warrior" 3
- adb shell input tap 640 546
- snap "$mode-create" 10
- adb shell input tap 640 546
- snap "$mode-aim" 4
- if [ "$mode" = auto ]; then adb shell input tap 510 389; else adb shell input tap 772 389; fi
- snap "$mode-start" 6
- snap "$mode-play" 38
- adb shell input tap 751 522
- snap "$mode-move" 7
- adb shell input swipe 1169 465 1169 465 11000
- snap "$mode-hit" 5
- adb shell input tap 751 522
- snap "$mode-end" 12
- adb shell input tap 508 315
- snap "$mode-world" 30
- wait "$pid" || :
- adb pull /sdcard/open.mp4 "frames/$mode.mp4"
- adb logcat -d |grep -Ei 'CONSOLE|chromium|AndroidRuntime|WebGL|uncaught' |tail -150 >"frames/$mode-log.txt"
-done
+adb shell settings put secure immersive_mode_confirmations confirmed
+adb shell settings put system screen_off_timeout 1800000
+adb shell am start -n "$pkg/$act"
+adb logcat -v time -s chromium AndroidRuntime ActivityManager WebViewFactory >frames/$mode-log.txt &
+log=$!
+trap 'kill $log || true' EXIT
+snap(){
+  sleep "$2"
+  timeout 12 adb exec-out screencap -p >"frames/$mode-$1.png" || echo "missed $1"
+  echo "$1 $(date +%s.%N) $(stat -c %s frames/$mode-$1.png)" >> "frames/$mode-times.txt"
+}
+tap(){ timeout 8 adb shell input tap "$(($1*864/1280))" "$(($2*396/586))" || echo "tap timeout"; }
+sleep 13
+tap 930 287
+snap home 3
+tap 670 205
+snap class 5
+tap 60 73
+snap warrior 3
+tap 640 546
+snap create 9
+tap 640 546
+snap aim 3
+if [ "$mode" = auto ];then tap 510 389;else tap 772 389;fi
+snap start 2
+snap loading 5
+snap play 21
+snap ready 12
+tap 751 522
+snap move 6
+timeout 18 adb shell input swipe 789 314 789 314 10500 || :
+snap hit 3
+tap 751 522
+snap end 12
+tap 508 315
+snap world 23
