@@ -3,60 +3,36 @@ on:
   push:
     branches: [powerlust-frame-check]
 permissions:
-  contents: write
+  contents: read
 jobs:
-  capture:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
     strategy:
       fail-fast: false
       matrix:
-        api: [34]
-        aim: [auto, manual]
-    runs-on: ubuntu-latest
-    timeout-minutes: 18
+        mode: [auto, manual]
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Build 3.9.10 test APK
+      - name: Verify and extract game files
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir frames
-          df -h .
-          sudo chmod 666 /dev/kvm
           gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/969426503" > base.apk
           echo '3dcb83ba1600481995ce1708b031ff473ae2c01f0d9b892c5746e15ace62f3a6  base.apk' | sha256sum -c
-          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
-          python pack-test.py
-          zipalign -f 4 test.apk original.apk
-          keytool -genkeypair -keystore test.jks -alias test -storepass android -keypass android -keyalg RSA -dname CN=Test -validity 10
-          apksigner sign --ks test.jks --ks-pass pass:android original.apk
-          rm base.apk test.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging original.apk > /tmp/info
-          grep -E '^package:|^native-code:|^launchable-activity:|^sdkVersion:' /tmp/info
-      - name: Start Android
+          unzip -qq base.apk 'assets/*'
+          unzip -oq patch-test.zip 'assets/*'
+      - name: Run touch input and record every delivered Chrome frame
         run: |
-          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
-          export ANDROID_AVD_HOME="$HOME/.android/avd"
-          mkdir -p "$ANDROID_AVD_HOME"
-          sdkmanager "emulator" "system-images;android-${{ matrix.api }};google_apis;x86_64" >/tmp/sdk.log
-          echo no | avdmanager create avd -n game -k "system-images;android-${{ matrix.api }};google_apis;x86_64"
-          echo 'disk.dataPartition.size=10G' >> ~/.android/avd/game.avd/config.ini
-          "$ANDROID_HOME/emulator/emulator" -avd game -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -memory 5120 -cores 4 -skin 396x864 -partition-size 10240 -camera-back none -camera-front none >/tmp/emu.log 2>&1 &
-          trap 'tail -20 /tmp/emu.log' ERR
-          timeout 200 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null|grep -q 1;do sleep 3;done'
-          adb shell getprop ro.product.cpu.abilist
-          adb shell getprop ro.dalvik.vm.native.bridge
-          adb shell dumpsys webviewupdate | head
-          adb shell df -h /data
-          adb shell wm size 396x864
-          adb shell wm density 160
-          adb shell input keyevent 82
-          adb install --no-streaming -r -g original.apk
-          bash capture.sh ${{ matrix.aim }}
+          npm install --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          python3 -m http.server 8256 --bind 127.0.0.1 --directory assets >/tmp/server.log 2>&1 &
+          sleep 1
+          node gameplay.cjs ${{ matrix.mode }}
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: frames-${{ matrix.aim }}-${{ matrix.api }}
-          path: frames/
+          name: gameplay-${{ matrix.mode }}
+          path: frames
           retention-days: 1
