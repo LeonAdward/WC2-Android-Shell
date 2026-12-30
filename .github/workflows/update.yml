@@ -1,0 +1,21 @@
+name: Ash Throne update
+on:
+  push:
+    branches: [ash-update391]
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download powerlust-v3.9 -p Powerlust-3.9.apk
+          { cat prefix; dd if=Powerlust-3.9.apk bs=1M iflag=skip_bytes,count_bytes skip=1128 count=$(($(cat end)-1128)); cat suffix; } > AshThrone-3.9.1.apk
+          sha256sum -c AshThrone-3.9.1.apk.sha256
+          gh release create powerlust-v3.9.1 --latest=false --title '灰烬王座 3.9.1' --notes '应用更名更新。请直接覆盖安装 V3.9，无需卸载。' AshThrone-3.9.1.apk AshThrone-3.9.1.apk.sha256
