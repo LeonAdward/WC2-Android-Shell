@@ -5,41 +5,41 @@ adb logcat -c
 adb shell am start -n "$pkg/$act"
 sleep 79
 snap(){ sleep 6; adb exec-out screencap -p >"frames/$1.png"; }
-adb shell screenrecord --bit-rate 1500000 --time-limit 48 /sdcard/menu62.mp4 &
-pid=$!
-sleep 3
-adb shell input swipe 640 276 640 276 1250
-snap settings
-adb shell input swipe 1095 225 1095 467 2400
-snap thumb
-adb shell input tap 1070 43
-sleep 5
-adb shell input swipe 640 207 640 207 1150
-snap play
+record(){ adb shell screenrecord --bit-rate 1200000 --time-limit "$2" "/sdcard/$1.mp4" & pid=$!; }
+finish(){ wait "$pid" || :; adb pull "/sdcard/$1.mp4" frames/; }
+record start65 120
+snap home
+adb shell input tap 640 207
+snap class
+adb shell input tap 60 70
+snap warrior
 adb shell input tap 640 548
-sleep 6
+snap create
 adb shell input tap 640 548
-sleep 6
-adb shell input tap 495 404
-wait "$pid" || :
-adb pull /sdcard/menu62.mp4 frames/
-sleep 35
-adb shell screenrecord --bit-rate 1800000 --time-limit 95 /sdcard/fight62.mp4 &
-pid=$!
-snap stage
-walk(){ adb shell input swipe 175 448 "$1" "$2" 2750; sleep 2; }
-hit(){ adb shell input swipe 1134 453 1134 453 3900; sleep 2; }
-walk 190 285
-hit
-snap swing
-walk 180 280
-hit
-snap advance
-walk 70 310
-hit
-snap fight
-walk 200 300
-hit
-snap end
-wait "$pid" || :
-adb pull /sdcard/fight62.mp4 frames/
+snap aim
+adb shell input tap 495 395
+sleep 38
+snap entering
+finish start65
+record story65 145
+snap entry
+move(){ adb shell input swipe 175 448 "$1" "$2" 3400; sleep 2; }
+attack(){ adb shell input swipe 1134 453 1134 453 5200; sleep 2; }
+move 185 250
+attack
+snap first
+move 175 250
+attack
+snap second
+move 70 310
+attack
+move 60 280
+attack
+snap guard
+move 180 235
+attack
+move 150 265
+attack
+snap exit
+finish story65
+adb logcat -d -s Unity:E AndroidRuntime:E |tail -80 > frames/errors.txt
