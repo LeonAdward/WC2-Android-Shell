@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Build 3.9.10 test APK
+      - name: Build 3.9.13 test APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
