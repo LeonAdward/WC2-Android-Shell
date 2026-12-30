@@ -10,13 +10,14 @@ jobs:
       fail-fast: false
       matrix:
         api: [35]
+        aim: [auto, manual]
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Build 3.9.9 test APK
+      - name: Build 3.9.10 test APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -52,10 +53,10 @@ jobs:
           adb shell wm density 240
           adb shell input keyevent 82
           adb install --no-streaming -r -g original.apk
-          bash capture.sh
+          bash capture.sh ${{ matrix.aim }}
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: frames-${{ matrix.api }}
+          name: frames-${{ matrix.aim }}-${{ matrix.api }}
           path: frames/
           retention-days: 1
