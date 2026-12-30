@@ -7,11 +7,16 @@ sleep 79
 snap(){ sleep 6; adb exec-out screencap -p >"frames/$1.png"; }
 adb shell input tap 640 275
 snap base
-for i in 1 2 3 4 5 6; do
- adb shell input swipe 612 481 612 188 1550
- snap scroll$i
-done
-for i in 1 2 3 4; do adb shell input swipe 612 120 612 510 250; sleep 2; done
-snap top
 adb shell input tap 833 482
 snap gamepad
+adb shell am force-stop "$pkg"
+adb shell am start -n "$pkg/$act"
+sleep 76
+adb shell input tap 640 275
+sleep 7
+for i in 1 2; do adb shell input swipe 612 481 612 188 1500; sleep 4; done
+snap bottom
+adb shell input tap 552 471
+snap fps
+adb shell input tap 824 225
+snap cloud
