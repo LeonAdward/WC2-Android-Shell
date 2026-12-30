@@ -1,0 +1,29 @@
+name: Powerlust 3.9 signed APK
+on:
+  push:
+    branches: [powerlust-delivery-39]
+permissions:
+  contents: write
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify signed APK
+        run: |
+          cat apk.part??? > Powerlust-3.9.apk
+          sha256sum -c Powerlust-3.9.apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Powerlust-3.9
+          path: Powerlust-3.9.apk*
+          compression-level: 0
+          retention-days: 7
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload powerlust-v3.9 Powerlust-3.9.apk Powerlust-3.9.apk.sha256 --clobber
+          gh release edit powerlust-v3.9 --draft=false --latest=false
