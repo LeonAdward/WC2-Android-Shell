@@ -104,15 +104,15 @@ jobs:
         snap equipped 3
         adb shell input tap 290 178
         snap skillgroup2 2
-        for n in 1 2 3 4 5 6; do
+        for n in 1; do
           adb shell input tap 555 120
           sleep 1
-          adb shell input tap 253 173
+          adb shell input tap 248 333
           sleep 1
           adb shell input tap 834 199
           snap "equip$n" 3
         done
-        adb shell input tap 239 174
+        adb shell input tap 248 333
         snap secondset 2
         adb shell input tap 719 122
         snap swapbook 3
