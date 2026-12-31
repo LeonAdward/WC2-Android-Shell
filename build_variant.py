@@ -22,7 +22,7 @@ with zipfile.ZipFile('base.apk') as base:
       part=base64.b64decode(b64)
       buf[pos:pos+len(part)]=part
      assert sha(buf)==desc['after']
-     data=bytes(buf)
+     data=bytes(buf[:desc.get('size')])
     item=copy.copy(src)
     # Deflate only Unity's hash-named data. Keep streamable media and system entries intact.
     if name.startswith('assets/bin/Data/') and len(name)==48 and all(c in '0123456789abcdef' for c in name[16:]):

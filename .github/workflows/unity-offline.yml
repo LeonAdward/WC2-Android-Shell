@@ -60,8 +60,8 @@ jobs:
         adb shell settings put system screen_off_timeout 1800000
         adb shell settings put global heads_up_notifications_enabled 0
         adb install --no-streaming -r -g Powerlust-1.74.03-offline.apk
-        adb shell svc wifi disable
-        adb shell svc data disable
+        aapt dump permissions Powerlust-1.74.03-offline.apk | tee permissions.txt
+        ! grep -q android.permission.INTERNET permissions.txt || exit 1
         adb logcat -c
         adb logcat -v brief -s AndroidRuntime Unity DEBUG ActivityManager >frames/game.log &
         adb shell am start -n com.ashthrone.offline/com.unity3d.player.UnityPlayerActivity
@@ -87,8 +87,3 @@ jobs:
         name: unity-test
         path: frames/
         retention-days: 1
-    - name: Stage download
-      env:
-        GH_TOKEN: ${{ github.token }}
-      run: |
-        gh release create unity-17403-offline-r3 Powerlust-1.74.03-offline.apk --draft --prerelease --target "$GITHUB_SHA" --title 'Powerlust 1.74.03 · Offline R3 APK' --notes 'Unity Android ARM64 离线修改版。直接安装 APK。独立包名 com.ashthrone.offline，存档与原版分开。与 R2 测试签名不同，无法直接覆盖 R2。'
