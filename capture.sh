@@ -3,6 +3,7 @@ pkg=$(awk -F"'" '/^package:/{print $2}' /tmp/info)
 act=$(awk -F"'" '/^launchable-activity:/{print $2;exit}' /tmp/info)
 mode=$1
 adb logcat -c
+adb shell settings put global heads_up_notifications_enabled 0
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell settings put system screen_off_timeout 1800000
 adb shell am start -n "$pkg/$act"
