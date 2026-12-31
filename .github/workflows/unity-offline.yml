@@ -42,11 +42,6 @@ jobs:
         unzip -tq Powerlust-1.74.03-offline.zip
         sha256sum Powerlust-1.74.03-offline.zip
         stat -c %s Powerlust-1.74.03-offline.zip
-    - name: Stage download
-      env:
-        GH_TOKEN: ${{ github.token }}
-      run: |
-        gh release create unity-17403-offline-r1 Powerlust-1.74.03-offline.zip --draft --prerelease --target "$GITHUB_SHA" --title 'Powerlust 1.74.03 · Offline R1' --notes 'Unity Android ARM64 本地测试版。包名 com.ashthrone.offline，独立于原应用存档。下载 ZIP 并解压安装 APK。请勿用于联机或内购。'
     - name: Run Android 14 integration check
       run: |
         mkdir frames
@@ -94,3 +89,8 @@ jobs:
         name: unity-test
         path: frames/
         retention-days: 1
+    - name: Stage download
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        gh release create unity-17403-offline-r2 Powerlust-1.74.03-offline.zip --draft --prerelease --target "$GITHUB_SHA" --title 'Powerlust 1.74.03 · Offline R2' --notes 'Unity Android ARM64 本地测试版。包名 com.ashthrone.offline，独立于原应用存档。下载 ZIP 并解压安装 APK。请勿用于联机或内购。'
