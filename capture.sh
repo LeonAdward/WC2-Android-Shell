@@ -12,6 +12,8 @@ trap 'kill $log || true' EXIT
 snap(){
   sleep "$2"
   timeout 12 adb exec-out screencap -p >"frames/$mode-$1.png" || echo "missed $1"
+  test -s "frames/$mode-$1.png"
+  adb shell pidof "$pkg" || exit 1
   echo "$1 $(date +%s.%N) $(stat -c %s frames/$mode-$1.png)" >> "frames/$mode-times.txt"
 }
 tap(){ timeout 8 adb shell input tap "$(($1*864/1280))" "$(($2*396/586))" || echo "tap timeout"; }
@@ -42,8 +44,7 @@ snap switching 3
 snap world 48
 adb shell input swipe 80 320 160 320 1850 || :
 snap moved 9
-if command -v mogrify >/dev/null; then
-  mogrify -format jpg -quality 89 frames/*.png
-  for f in frames/*.png; do if test -s "${f%.png}.jpg"; then mv "$f" /tmp/; fi; done
-fi
+python -m pip install pillow -q
+python -c "import glob, PIL.Image as I; [I.open(f).convert('RGB').save(f[:-3]+'jpg',quality=85) for f in glob.glob('frames/*.png')]"
+mv frames/*.png /tmp/
 if grep -E 'CONSOLE.*(is not defined|Uncaught)' frames/$mode-log.txt; then exit 1; fi
