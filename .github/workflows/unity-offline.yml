@@ -104,6 +104,16 @@ jobs:
         snap equipped 3
         adb shell input tap 290 178
         snap skillgroup2 2
+        for n in 1 2 3 4 5 6; do
+          adb shell input tap 584 120
+          sleep 1
+          adb shell input tap 253 173
+          sleep 1
+          adb shell input tap 834 199
+          snap "equip$n" 2
+        done
+        adb shell input tap 239 174
+        snap secondset 2
         adb shell input tap 719 122
         snap swapbook 3
         adb shell input tap 1245 32
@@ -119,7 +129,7 @@ jobs:
         adb shell wm size 720x1440
         snap resized 9
         python -m pip install -q pillow
-        python -c "import glob, PIL.Image as I; [I.open(f).convert('RGB').save(f[:-3]+'jpg',quality=84) for f in glob.glob('frames/*.png')]"
+        python -c "import glob, PIL.Image as I; [I.open(f).convert('RGB').save(f[:-3]+'jpg',quality=69) for f in glob.glob('frames/*.png')]"
         mv frames/*.png /tmp/
     - uses: actions/upload-artifact@v6
       if: always()
