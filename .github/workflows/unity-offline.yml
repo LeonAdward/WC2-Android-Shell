@@ -60,13 +60,18 @@ jobs:
         adb shell settings put system screen_off_timeout 1800000
         adb shell settings put global heads_up_notifications_enabled 0
         adb install --no-streaming -r -g Powerlust-1.74.03-offline.apk
-        aapt dump permissions Powerlust-1.74.03-offline.apk | tee permissions.txt
+        "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions Powerlust-1.74.03-offline.apk | tee permissions.txt
         ! grep -q android.permission.INTERNET permissions.txt || exit 1
         adb logcat -c
-        adb logcat -v brief -s AndroidRuntime Unity DEBUG ActivityManager >frames/game.log &
+        adb logcat -v brief -s AndroidRuntime Unity DEBUG ActivityManager linker libc libndk_translation UnityMain Zygote >frames/game.log &
         adb shell am start -n com.ashthrone.offline/com.unity3d.player.UnityPlayerActivity
         snap(){ sleep "$2"; timeout 45 adb exec-out screencap -p >"frames/$1.png"; adb shell pidof com.ashthrone.offline; }
-        snap startup 32
+        if ! snap startup 32; then
+          adb shell dumpsys activity exit-info com.ashthrone.offline >frames/exit.txt
+          adb logcat -d | grep -iE 'il2cpp|ashthrone|linker|UnsatisfiedLink|libunity|ndk_translation|5322|fatal' | tail -120 >frames/load.txt
+          adb shell am start -n com.ashthrone.offline/com.unity3d.player.UnityPlayerActivity
+          snap retry 32
+        fi
         snap home 62
         adb shell input tap 670 207
         snap class 14
