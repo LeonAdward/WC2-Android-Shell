@@ -4,7 +4,7 @@ zipfile.ZIP64_LIMIT=0xffffffff
 changes=json.load(open('variant.json'))
 def sha(data):return hashlib.sha256(data).hexdigest()
 def signing(p):
- return p.startswith('META-INF/') and p.upper().endswith(('.RSA','.DSA','.EC','.SF','MANIFEST.MF'))
+ return p=='stamp-cert-sha256' or p.startswith('META-INF/') and p.upper().endswith(('.RSA','.DSA','.EC','.SF','MANIFEST.MF'))
 def entries(z):
  return {i.filename:(i.file_size,i.CRC) for i in z.infolist() if i.filename not in changes and not signing(i.filename)}
 with zipfile.ZipFile('base.apk') as base:
@@ -29,6 +29,6 @@ with zipfile.ZipFile('base.apk') as base:
  else:
   with zipfile.ZipFile(sys.argv[1]) as result:
    assert len(result.namelist())==len(set(result.namelist()))
-   assert entries(base)==entries(result)
+   assert entries(base)==entries(result), list(entries(base).items() ^ entries(result).items())[:10]
    for name,d in changes.items():assert sha(result.read(name))==d['after']
    print('Unchanged entries:',len(entries(result)), 'modified:',list(changes))
