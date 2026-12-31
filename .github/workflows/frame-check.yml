@@ -1,23 +1,18 @@
-name: Android opening test
+name: Ash Throne 3.9.16 - build, verify and publish
 on:
   push:
     branches: [powerlust-frame-check]
 permissions:
   contents: read
 jobs:
-  capture:
-    strategy:
-      fail-fast: false
-      matrix:
-        api: [34]
-        aim: [auto, manual]
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Build 3.9.14 test APK without any original JSON
+      - name: Build 3.9.16 APK with original JSON
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -29,9 +24,40 @@ jobs:
           export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
           python pack-test.py
           zipalign -f 4 test.apk original.apk
-          keytool -genkeypair -keystore test.jks -alias test -storepass android -keypass android -keyalg RSA -dname CN=Test -validity 10
+          keytool -genkeypair -keystore test.jks -alias test -storepass android -keypass android -keyalg RSA -dname CN=Test -validity 10000
           apksigner sign --ks test.jks --ks-pass pass:android original.apk
           rm base.apk test.apk
+          apksigner verify --verbose --print-certs original.apk
+          mv original.apk AshThrone-3.9.16.apk
+          sha256sum AshThrone-3.9.16.apk > AshThrone-3.9.16.apk.sha256
+      - uses: actions/upload-artifact@v6
+        with:
+          name: AshThrone-3.9.16
+          path: AshThrone-3.9.16.apk*
+          compression-level: 0
+          retention-days: 14
+  capture:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34]
+        aim: [auto, manual]
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v6
+        with:
+          name: AshThrone-3.9.16
+      - name: Check signed build
+        run: |
+          mkdir frames
+          sudo chmod 666 /dev/kvm
+          sha256sum -c AshThrone-3.9.16.apk.sha256
+          mv AshThrone-3.9.16.apk original.apk
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging original.apk > /tmp/info
           grep -E '^package:|^native-code:|^launchable-activity:|^sdkVersion:' /tmp/info
       - name: Start Android
@@ -62,3 +88,19 @@ jobs:
           name: frames-${{ matrix.aim }}-${{ matrix.api }}
           path: frames/
           retention-days: 1
+
+  publish:
+    needs: capture
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: AshThrone-3.9.16
+      - name: Publish tested prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c AshThrone-3.9.16.apk.sha256
+          gh release create ashthrone-v3.9.16 AshThrone-3.9.16.apk AshThrone-3.9.16.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title '灰烬王座 3.9.16' --notes '完整测试 APK。合并 3.9 系列补丁，直接读取安装包内的原始 JSON。测试签名与旧版不同，保留旧版数据请使用原来的签名密钥重新签名。'

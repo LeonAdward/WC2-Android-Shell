@@ -49,3 +49,17 @@ python -m pip install pillow -q
 python -c "import glob, PIL.Image as I; [I.open(f).convert('RGB').save(f[:-3]+'jpg',quality=85) for f in glob.glob('frames/*.png')]"
 mv frames/*.png /tmp/
 if grep -E 'CONSOLE.*(is not defined|Uncaught)' frames/$mode-log.txt; then exit 1; fi
+python - "$mode" <<'PY'
+from PIL import Image,ImageStat,ImageChops
+import sys
+def shot(name):
+    im=Image.open('frames/'+sys.argv[1]+'-'+name+'.jpg').convert('RGB')
+    assert im.size==(864,396)
+    return im
+assert sum(1 for r,g,b in shot('ready').crop((0,0,200,25)).getdata() if r>120 and r>1.5*g and r>1.5*b)>400,'no combat HUD'
+world,moved=[shot(k).crop((200,100,680,355)) for k in ('world','moved')]
+for im in (world,moved):
+    r,g,b=ImageStat.Stat(im).mean
+    assert r>105 and r>g>b and g>85,'world screen missing'
+assert sum(ImageStat.Stat(ImageChops.difference(world,moved)).mean)>12,'world did not change'
+PY
