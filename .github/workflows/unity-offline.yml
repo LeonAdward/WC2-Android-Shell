@@ -78,8 +78,8 @@ jobs:
         snap settings 4
         adb shell input swipe 842 478 842 98 680
         snap bottom 4
-        adb shell input tap 1100 43
-        sleep 3
+        adb shell input tap 1071 44
+        snap closed 3
         adb shell input tap 670 207
         snap class 14
         adb shell input tap 60 72
