@@ -22,7 +22,7 @@ sleep 13
 tap 930 287
 snap home 3
 tap 670 205
-snap class 5
+snap class 10
 tap 60 73
 snap warrior 12
 tap 640 546
@@ -42,7 +42,7 @@ tap 751 522
 snap end 12
 tap 390 325
 snap switching 3
-snap world 48
+snap world 65
 adb shell input swipe 80 320 160 320 1850 || :
 snap moved 9
 python -m pip install pillow -q

@@ -1,4 +1,4 @@
-name: Ash Throne 3.9.17 - build, verify and publish
+name: Ash Throne 3.9.18 - build, verify and publish
 on:
   push:
     branches: [powerlust-frame-check]
@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Build 3.9.17 APK with original JSON
+      - name: Build 3.9.18 APK with original JSON
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -28,12 +28,12 @@ jobs:
           apksigner sign --ks test.jks --ks-pass pass:android original.apk
           rm base.apk test.apk
           apksigner verify --verbose --print-certs original.apk
-          mv original.apk AshThrone-3.9.17.apk
-          sha256sum AshThrone-3.9.17.apk > AshThrone-3.9.17.apk.sha256
+          mv original.apk AshThrone-3.9.18.apk
+          sha256sum AshThrone-3.9.18.apk > AshThrone-3.9.18.apk.sha256
       - uses: actions/upload-artifact@v6
         with:
-          name: AshThrone-3.9.17
-          path: AshThrone-3.9.17.apk*
+          name: AshThrone-3.9.18
+          path: AshThrone-3.9.18.apk*
           compression-level: 0
           retention-days: 14
   capture:
@@ -51,13 +51,13 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v6
         with:
-          name: AshThrone-3.9.17
+          name: AshThrone-3.9.18
       - name: Check signed build
         run: |
           mkdir frames
           sudo chmod 666 /dev/kvm
-          sha256sum -c AshThrone-3.9.17.apk.sha256
-          mv AshThrone-3.9.17.apk original.apk
+          sha256sum -c AshThrone-3.9.18.apk.sha256
+          mv AshThrone-3.9.18.apk original.apk
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging original.apk > /tmp/info
           grep -E '^package:|^native-code:|^launchable-activity:|^sdkVersion:' /tmp/info
       - name: Start Android
@@ -97,10 +97,10 @@ jobs:
     steps:
       - uses: actions/download-artifact@v6
         with:
-          name: AshThrone-3.9.17
+          name: AshThrone-3.9.18
       - name: Publish tested prerelease
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha256sum -c AshThrone-3.9.17.apk.sha256
-          gh release create ashthrone-v3.9.17 AshThrone-3.9.17.apk AshThrone-3.9.17.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title '灰烬王座 3.9.17' --notes '完整测试 APK。合并 3.9 系列补丁，开局场景直接使用原始数据，不再请求 prison.json，不含备用副本。测试签名与旧版不同，保留旧版数据请使用原来的签名密钥重新签名。'
+          sha256sum -c AshThrone-3.9.18.apk.sha256
+          gh release create ashthrone-v3.9.18 AshThrone-3.9.18.apk AshThrone-3.9.18.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title '灰烬王座 3.9.18' --notes '完整测试 APK。合并 3.9 系列补丁，资源就绪后开放开始游戏。底部显示加载进度，合并原始 JSON，不含备用副本。测试签名与旧版不同，保留旧版数据请使用原来的签名密钥重新签名。'
