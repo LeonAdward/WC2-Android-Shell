@@ -11,19 +11,19 @@ log=$!
 trap 'kill $log || true' EXIT
 snap(){
   sleep "$2"
-  timeout 12 adb exec-out screencap -p >"frames/$mode-$1.png" || echo "missed $1"
+  timeout 60 adb exec-out screencap -p >"frames/$mode-$1.png" || echo "missed $1"
   test -s "frames/$mode-$1.png"
   adb shell pidof "$pkg" || exit 1
   echo "$1 $(date +%s.%N) $(stat -c %s frames/$mode-$1.png)" >> "frames/$mode-times.txt"
 }
-tap(){ timeout 8 adb shell input tap "$(($1*864/1280))" "$(($2*396/586))" || echo "tap timeout"; }
+tap(){ timeout 45 adb shell input tap "$(($1*864/1280))" "$(($2*396/586))" || echo "tap timeout"; }
 sleep 13
 tap 930 287
 snap home 3
 tap 670 205
 snap class 5
 tap 60 73
-snap warrior 3
+snap warrior 12
 tap 640 546
 snap create 9
 tap 640 546
@@ -35,7 +35,7 @@ snap play 21
 snap ready 12
 tap 751 522
 snap move 6
-timeout 18 adb shell input swipe 789 314 789 314 10500 || :
+timeout 60 adb shell input swipe 789 314 789 314 20000 || :
 snap hit 3
 tap 751 522
 snap end 12
