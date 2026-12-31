@@ -105,12 +105,12 @@ jobs:
         adb shell input tap 290 178
         snap skillgroup2 2
         for n in 1 2 3 4 5 6; do
-          adb shell input tap 584 120
+          adb shell input tap 555 120
           sleep 1
           adb shell input tap 253 173
           sleep 1
           adb shell input tap 834 199
-          snap "equip$n" 2
+          snap "equip$n" 3
         done
         adb shell input tap 239 174
         snap secondset 2
