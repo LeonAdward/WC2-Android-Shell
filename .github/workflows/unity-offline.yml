@@ -37,7 +37,7 @@ jobs:
         aapt dump badging "$apk" > info
         grep -E '^package:|^native-code:|^application-label:|^launchable-activity:' info
         grep -q "package: name='com.ashthrone.offline'" info
-        grep -q "application-label:'Powerlust'" info
+        grep -q "application-label:'灰烬王座'" info
         sha256sum "$apk"
         stat -c %s "$apk"
         test "$(stat -c %s "$apk")" -lt 2147483648
@@ -74,6 +74,12 @@ jobs:
           snap retry 32
         fi
         snap home 62
+        adb shell input tap 671 278
+        snap settings 4
+        adb shell input swipe 842 478 842 98 680
+        snap bottom 4
+        adb shell input tap 1100 43
+        sleep 3
         adb shell input tap 670 207
         snap class 14
         adb shell input tap 60 72
