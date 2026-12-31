@@ -81,6 +81,8 @@ jobs:
         snap shield 4
         adb shell input tap 640 548
         snap next 14
+        adb shell input tap 194 369
+        snap tutorial 3
         adb shell input tap 640 548
         snap aim 7
         adb shell input tap 500 390
