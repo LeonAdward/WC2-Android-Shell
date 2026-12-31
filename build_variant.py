@@ -24,10 +24,14 @@ with zipfile.ZipFile('base.apk') as base:
      assert sha(buf)==desc['after']
      data=bytes(buf)
     item=copy.copy(src)
+    # Deflate only Unity's hash-named data. Keep streamable media and system entries intact.
+    if name.startswith('assets/bin/Data/') and len(name)==48 and all(c in '0123456789abcdef' for c in name[16:]):
+     item.compress_type=zipfile.ZIP_DEFLATED
     item.extra=b''
-    out.writestr(item,data,compresslevel=2)
+    out.writestr(item,data,compresslevel=4)
  else:
   with zipfile.ZipFile(sys.argv[1]) as result:
+   assert result.testzip() is None
    assert len(result.namelist())==len(set(result.namelist()))
    assert entries(base)==entries(result), list(entries(base).items() ^ entries(result).items())[:10]
    for name,d in changes.items():assert sha(result.read(name))==d['after']

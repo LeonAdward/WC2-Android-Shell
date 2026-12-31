@@ -37,11 +37,9 @@ jobs:
         grep -E '^package:|^native-code:|^application-label:|^launchable-activity:' info
         grep -q "package: name='com.ashthrone.offline'" info
         grep -q "application-label:'Powerlust'" info
-        sha256sum "$apk" > "$apk.sha256"
-        zip -q -2 Powerlust-1.74.03-offline.zip "$apk" "$apk.sha256"
-        unzip -tq Powerlust-1.74.03-offline.zip
-        sha256sum Powerlust-1.74.03-offline.zip
-        stat -c %s Powerlust-1.74.03-offline.zip
+        sha256sum "$apk"
+        stat -c %s "$apk"
+        test "$(stat -c %s "$apk")" -lt 2147483648
     - name: Run Android 14 integration check
       run: |
         mkdir frames
@@ -93,4 +91,4 @@ jobs:
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
-        gh release create unity-17403-offline-r2 Powerlust-1.74.03-offline.zip --draft --prerelease --target "$GITHUB_SHA" --title 'Powerlust 1.74.03 · Offline R2' --notes 'Unity Android ARM64 本地测试版。包名 com.ashthrone.offline，独立于原应用存档。下载 ZIP 并解压安装 APK。请勿用于联机或内购。'
+        gh release create unity-17403-offline-r3 Powerlust-1.74.03-offline.apk --draft --prerelease --target "$GITHUB_SHA" --title 'Powerlust 1.74.03 · Offline R3 APK' --notes 'Unity Android ARM64 离线修改版。直接安装 APK。独立包名 com.ashthrone.offline，存档与原版分开。与 R2 测试签名不同，无法直接覆盖 R2。'
