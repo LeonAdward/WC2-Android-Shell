@@ -17,14 +17,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          test "$(git rev-parse HEAD:variant.json)" = "4399d4e5e5b77bab456d9792001898d06d4479c3"
+          test "$(git rev-parse HEAD:variant.json)" = "bd6b3ccb1f8ac37f829da884727e423d6c3791c4"
           gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/943639358" > source.zip
           unzip -p source.zip Powerlust.apk >base.apk
           echo 'b6d07441b0cdc561cc8181f65b8602554aac4a9acccc6ed2419c8f247be2f995  base.apk' | sha256sum -c
           python - <<'PY'
           import zipfile,json,base64,hashlib
           d=json.load(open("variant.json"))
-          with zipfile.ZipFile("base.apk") as src,zipfile.ZipFile("Powerlust-R3-HUD.zip","w",8) as out:
+          with zipfile.ZipFile("base.apk") as src,zipfile.ZipFile("Powerlust-R3-SkillGroups.zip","w",8) as out:
               for n in ["AndroidManifest.xml","lib/arm64-v8a/libil2cpp.so","assets/bin/Data/level2.split0","assets/bin/Data/level2.split1"]:
                   data=bytearray(src.read(n))
                   for p,s in d[n]["changes"]:
@@ -34,6 +34,6 @@ jobs:
                   assert hashlib.sha256(data).hexdigest()==d[n]["after"]
                   out.writestr(n,data)
           PY
-          unzip -tq Powerlust-R3-HUD.zip
-          sha256sum Powerlust-R3-HUD.zip
-          gh release upload unity-17403-offline-r3 Powerlust-R3-HUD.zip
+          unzip -tq Powerlust-R3-SkillGroups.zip
+          sha256sum Powerlust-R3-SkillGroups.zip
+          gh release upload unity-17403-offline-r3 Powerlust-R3-SkillGroups.zip
