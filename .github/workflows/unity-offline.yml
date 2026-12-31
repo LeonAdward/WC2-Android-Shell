@@ -88,6 +88,18 @@ jobs:
         snap aim 7
         adb shell input tap 500 390
         snap game 48
+        adb shell input tap 1040 188
+        snap toggle 3
+        adb shell input tap 111 47
+        snap inventory 4
+        adb shell input tap 443 80
+        snap book 4
+        adb shell input tap 739 123
+        snap groupone 2
+        adb shell input tap 739 172
+        snap grouptwo 2
+        adb shell input tap 1245 32
+        snap resume 3
         adb shell input swipe 210 454 314 420 1900
         snap moved 4
         for pt in "1214 270" "1080 265" "978 381" "1200 515"; do adb shell input tap $pt; sleep 1; done
