@@ -1,4 +1,6 @@
 import zipfile,base64,json,hashlib,sys,os,copy
+# Android accepts classic ZIP offsets up to 4 GiB. Avoid early ZIP64 at 2 GiB.
+zipfile.ZIP64_LIMIT=0xffffffff
 changes=json.load(open('variant.json'))
 def sha(data):return hashlib.sha256(data).hexdigest()
 def signing(p):
