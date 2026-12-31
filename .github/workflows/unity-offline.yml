@@ -2,6 +2,7 @@ name: Powerlust Unity offline build
 on:
   push:
     branches: [powerlust-unity-174]
+    paths-ignore: [.github/workflows/hud-download.yml]
 permissions:
   contents: write
 jobs:
