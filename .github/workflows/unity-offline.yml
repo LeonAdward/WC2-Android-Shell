@@ -72,12 +72,20 @@ jobs:
         snap class 14
         adb shell input tap 60 72
         snap first 6
+        adb shell input tap 670 90
+        snap shield 4
         adb shell input tap 640 548
         snap next 14
         adb shell input tap 640 548
         snap aim 7
         adb shell input tap 500 390
         snap game 48
+        adb shell input swipe 210 454 314 420 1900
+        snap moved 4
+        for pt in "1214 270" "1080 265" "978 381" "1200 515"; do adb shell input tap $pt; sleep 1; done
+        snap cast 2
+        adb shell wm size 720x1440
+        snap resized 9
         python -m pip install -q pillow
         python -c "import glob, PIL.Image as I; [I.open(f).convert('RGB').save(f[:-3]+'jpg',quality=84) for f in glob.glob('frames/*.png')]"
         mv frames/*.png /tmp/
