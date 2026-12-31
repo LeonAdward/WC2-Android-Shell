@@ -1,0 +1,32 @@
+import zipfile,base64,json,hashlib,sys,os,copy
+changes=json.load(open('variant.json'))
+def sha(data):return hashlib.sha256(data).hexdigest()
+def signing(p):
+ return p.startswith('META-INF/') and p.upper().endswith(('.RSA','.DSA','.EC','.SF','MANIFEST.MF'))
+def entries(z):
+ return {i.filename:(i.file_size,i.CRC) for i in z.infolist() if i.filename not in changes and not signing(i.filename)}
+with zipfile.ZipFile('base.apk') as base:
+ if len(sys.argv)==1:
+  with zipfile.ZipFile('variant.apk','w') as out:
+   for src in base.infolist():
+    name=src.filename
+    if signing(name):continue
+    data=base.read(src)
+    if name in changes:
+     desc=changes[name]
+     assert sha(data)==desc['before']
+     buf=bytearray(data)
+     for pos,b64 in desc['changes']:
+      part=base64.b64decode(b64)
+      buf[pos:pos+len(part)]=part
+     assert sha(buf)==desc['after']
+     data=bytes(buf)
+    item=copy.copy(src)
+    item.extra=b''
+    out.writestr(item,data,compresslevel=2)
+ else:
+  with zipfile.ZipFile(sys.argv[1]) as result:
+   assert len(result.namelist())==len(set(result.namelist()))
+   assert entries(base)==entries(result)
+   for name,d in changes.items():assert sha(result.read(name))==d['after']
+   print('Unchanged entries:',len(entries(result)), 'modified:',list(changes))

@@ -1,0 +1,96 @@
+name: Powerlust Unity offline build
+on:
+  push:
+    branches: [powerlust-unity-174]
+permissions:
+  contents: write
+jobs:
+  signed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        persist-credentials: false
+    - name: Assemble original Unity package and verify
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -eu
+        export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+        gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/943639358" > source.zip
+        echo '5aa6f541933d700f66fde172a1bf4982841ce43289127757165c2770fa882e7c  source.zip' | sha256sum -c
+        unzip -p source.zip Powerlust.apk >base.apk
+        echo 'b6d07441b0cdc561cc8181f65b8602554aac4a9acccc6ed2419c8f247be2f995  base.apk' | sha256sum -c
+        rm source.zip
+        python build_variant.py
+        zipalign -P 16 -f 4 variant.apk Powerlust-1.74.03-offline.apk
+        rm variant.apk
+        keytool -genkeypair -keystore "$RUNNER_TEMP/build.jks" -alias local -storepass android -keypass android -keyalg RSA -keysize 3072 -dname CN=Offline -validity 10000
+        apk=Powerlust-1.74.03-offline.apk
+        apksigner sign --ks "$RUNNER_TEMP/build.jks" --ks-pass pass:android --v4-signing-enabled false "$apk"
+        apksigner verify --verbose --print-certs "$apk"
+        zipalign -c -P 16 4 "$apk"
+        python build_variant.py "$apk"
+        rm base.apk
+        aapt dump badging "$apk" > info
+        grep -E '^package:|^native-code:|^application-label:|^launchable-activity:' info
+        grep -q "package: name='com.ashthrone.offline'" info
+        grep -q "application-label:'Powerlust'" info
+        sha256sum "$apk" > "$apk.sha256"
+        zip -q -2 Powerlust-1.74.03-offline.zip "$apk" "$apk.sha256"
+        unzip -tq Powerlust-1.74.03-offline.zip
+        sha256sum Powerlust-1.74.03-offline.zip
+        stat -c %s Powerlust-1.74.03-offline.zip
+    - name: Stage download
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        gh release create unity-17403-offline-r1 Powerlust-1.74.03-offline.zip --draft --prerelease --target "$GITHUB_SHA" --title 'Powerlust 1.74.03 · Offline R1' --notes 'Unity Android ARM64 本地测试版。包名 com.ashthrone.offline，独立于原应用存档。下载 ZIP 并解压安装 APK。请勿用于联机或内购。'
+    - name: Run Android 14 integration check
+      run: |
+        mkdir frames
+        export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+        export ANDROID_AVD_HOME="$HOME/.android/avd"
+        mkdir -p "$ANDROID_AVD_HOME"
+        sudo chmod 666 /dev/kvm
+        sdkmanager "emulator" "system-images;android-34;google_apis;x86_64" >/tmp/sdk.log
+        echo no | avdmanager create avd -n game -k "system-images;android-34;google_apis;x86_64"
+        echo 'disk.dataPartition.size=12G' >> ~/.android/avd/game.avd/config.ini
+        "$ANDROID_HOME/emulator/emulator" -avd game -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -feature -Vulkan -memory 5120 -cores 4 -skin 586x1280 -partition-size 12288 -camera-back none -camera-front none >/tmp/emu.log 2>&1 &
+        trap 'tail -16 /tmp/emu.log' ERR
+        timeout 240 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null|grep -q 1;do sleep 3;done'
+        adb shell getprop ro.product.cpu.abilist
+        adb shell wm size 586x1280
+        adb shell wm density 160
+        adb shell input keyevent 82
+        adb shell settings put system screen_off_timeout 1800000
+        adb shell settings put global heads_up_notifications_enabled 0
+        adb install --no-streaming -r -g Powerlust-1.74.03-offline.apk
+        adb shell svc wifi disable
+        adb shell svc data disable
+        adb logcat -c
+        adb logcat -v brief -s AndroidRuntime Unity DEBUG ActivityManager >frames/game.log &
+        adb shell am start -n com.ashthrone.offline/com.unity3d.player.UnityPlayerActivity
+        snap(){ sleep "$2"; timeout 45 adb exec-out screencap -p >"frames/$1.png"; adb shell pidof com.ashthrone.offline; }
+        snap startup 32
+        snap home 62
+        adb shell input tap 670 207
+        snap class 14
+        adb shell input tap 60 72
+        snap first 6
+        adb shell input tap 640 548
+        snap next 14
+        adb shell input tap 640 548
+        snap aim 7
+        adb shell input tap 500 390
+        snap game 48
+        python -m pip install -q pillow
+        python -c "import glob, PIL.Image as I; [I.open(f).convert('RGB').save(f[:-3]+'jpg',quality=84) for f in glob.glob('frames/*.png')]"
+        mv frames/*.png /tmp/
+    - uses: actions/upload-artifact@v6
+      if: always()
+      with:
+        name: unity-test
+        path: frames/
+        retention-days: 1
