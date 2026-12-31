@@ -98,6 +98,9 @@ jobs:
         snap moving 2
         snap released 1.7
         snap idle 2
+        adb shell input swipe 215 442 260 443 3800 &
+        snap movingagain 2
+        snap idleagain 4
         adb shell input swipe 1021 520 960 464 3900 &
         snap aiming 2
         sleep 3
