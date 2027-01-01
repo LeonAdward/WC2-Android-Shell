@@ -24,9 +24,7 @@ jobs:
         with:
           key: outdoor-2k-v1-${{ matrix.batch }}-${{ hashFiles('field/surface.py','field/catalog.py','field/datafield.py') }}
           path: field/tiles${{ matrix.batch }}
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
+      - run: |
           bash field/init.sh
           cd field
           python surface.py ${{ matrix.batch }}
