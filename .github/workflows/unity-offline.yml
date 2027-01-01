@@ -135,6 +135,12 @@ jobs:
         adb shell input tap 738 140
         snap quick 0.05
         snap quick2 0.5
+        adb shell input tap 383 78
+        snap mastery 3
+        adb shell input tap 446 78
+        snap spells 3
+        adb shell input tap 313 78
+        snap inventory 3
         hold 1238 482 bagmap
         hold 1222 525 local
         hold 1245 32 backbag
