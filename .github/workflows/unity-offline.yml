@@ -122,6 +122,8 @@ jobs:
         adb shell input tap 500 390
         snap game 48
         for area in cave barricade supplies cart ruins camp; do
+          adb shell input tap 1246 29
+          sleep 2
           adb shell input swipe 130 523 130 523 520
           snap "$area" 6
         done
