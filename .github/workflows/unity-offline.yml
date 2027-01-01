@@ -123,7 +123,9 @@ jobs:
         hold 1238 482 bagmap
         hold 1222 525 local
         hold 1245 32 backbag
-        adb shell input tap 47 47
+        hold 1240 550 pausecheck
+        adb shell input tap 642 166
+        snap resumed 3
         snap toggle 3
         hold 1240 550 settings
         python -m pip install -q pillow
