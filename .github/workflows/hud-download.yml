@@ -35,14 +35,14 @@ jobs:
                   assert hashlib.sha256(data).hexdigest()==d[n]["after"]
                   out.writestr(n,data)
           from wide_apply import index,expand
-          with zipfile.ZipFile("base.apk") as src,zipfile.ZipFile("AshThrone-R3-HD.zip") as hd,zipfile.ZipFile("AshThrone-R3-HD-World2x.zip","w",8) as out:
+          with zipfile.ZipFile("base.apk") as src,zipfile.ZipFile("AshThrone-R3-HD.zip") as hd,zipfile.ZipFile("AshThrone-R3-Rebuilt-4xArea.zip","w",8) as out:
               for n in sorted(set(hd.namelist())|set(index)):
                   data=hd.read(n) if n in hd.namelist() else src.read(n)
                   out.writestr(n,expand(n,data))
               print(len(out.namelist()))
           PY
-          unzip -tq AshThrone-R3-HD-World2x.zip
+          unzip -tq AshThrone-R3-Rebuilt-4xArea.zip
           stat -c '%s %n' AshThrone*.zip
           unzip -tq AshThrone-R3-HD.zip
           sha256sum AshThrone-R3-HD.zip
-          gh release upload unity-17403-offline-r3 AshThrone-R3-HD.zip AshThrone-R3-HD-World2x.zip
+          gh release upload unity-17403-offline-r3 AshThrone-R3-Rebuilt-4xArea.zip
