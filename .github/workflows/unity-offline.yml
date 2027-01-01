@@ -143,11 +143,13 @@ jobs:
           adb shell input swipe 130 523 130 523 520
           snap "$area" 4
         done
-        adb shell input swipe 268 423 170 423 390
-        snap entry 4
+        adb shell input swipe 632 394 632 394 680
+        snap entry 5
         snap final 12
-        adb shell input tap 650 395
-        snap entered 30
+        adb shell input swipe 631 396 631 396 850
+        snap entered 32
+        adb shell input tap 1246 29
+        snap inside 7
         python -m pip install -q pillow
         python -c "import glob, PIL.Image as I; [I.open(f).convert('RGB').save(f[:-3]+'jpg',quality=69) for f in glob.glob('frames/*.png')]"
         mv frames/*.png /tmp/
