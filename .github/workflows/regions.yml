@@ -1,0 +1,95 @@
+name: Outdoor build and Android check
+on:
+  push:
+    branches: [powerlust-unity-174]
+    paths: [.github/workflows/regions.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/cache/restore@v4
+        id: package
+        with:
+          path: AshThrone-R3-Field2K.zip
+          key: field-full-1-${{ hashFiles('field/dress.py','field/package.py','field/surface.py','field/catalog.py','field/datafield.py') }}
+      - uses: actions/cache/restore@v4
+        if: steps.package.outputs.cache-hit != 'true'
+        with:
+          key: outdoor-2k-v1-0-${{ hashFiles('field/surface.py','field/catalog.py','field/datafield.py') }}
+          path: field/tiles0
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v4
+        if: steps.package.outputs.cache-hit != 'true'
+        with:
+          key: outdoor-2k-v1-1-${{ hashFiles('field/surface.py','field/catalog.py','field/datafield.py') }}
+          path: field/tiles1
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v4
+        if: steps.package.outputs.cache-hit != 'true'
+        with:
+          key: outdoor-2k-v1-2-${{ hashFiles('field/surface.py','field/catalog.py','field/datafield.py') }}
+          path: field/tiles2
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v4
+        if: steps.package.outputs.cache-hit != 'true'
+        with:
+          key: outdoor-2k-v1-3-${{ hashFiles('field/surface.py','field/catalog.py','field/datafield.py') }}
+          path: field/tiles3
+          fail-on-cache-miss: true
+      - name: Gather R3 and build patch
+        run: |
+          if [ -f AshThrone-R3-Field2K.zip ]; then
+            head -5 field/init.sh | bash -e
+            python -m pip install pillow
+          else
+            bash field/init.sh
+            python -m pip install -q scipy
+            (cd field; python -u package.py)
+          fi
+          sha256sum AshThrone-R3-Field2K.zip
+          df -h .
+      - uses: actions/cache/save@v4
+        if: steps.package.outputs.cache-hit != 'true'
+        with:
+          path: AshThrone-R3-Field2K.zip
+          key: field-full-1-${{ hashFiles('field/dress.py','field/package.py','field/surface.py','field/catalog.py','field/datafield.py') }}
+      - name: Build APK for emulator
+        run: |
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          python field/assemble.py
+          rm base.apk
+          zipalign -P 16 -f 4 test.apk field.apk
+          rm test.apk
+          keytool -genkeypair -keystore "$RUNNER_TEMP/build.jks" -alias local -storepass android -keypass android -keyalg RSA -keysize 3072 -dname CN=Offline -validity 10000
+          apksigner sign --ks "$RUNNER_TEMP/build.jks" --ks-pass pass:android --v4-signing-enabled false field.apk
+          apksigner verify --verbose field.apk
+          stat -c %s field.apk
+          df -h .
+      - name: Verify game
+        run: bash field/check.sh
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: field-test
+          path: |
+            frames/*.txt
+            frames/*.log
+            frames/*.jpg
+            frames/game.png
+            frames/home.png
+          retention-days: 2
+      - uses: actions/upload-artifact@v6
+        with:
+          name: AshThrone-R3-Field2K
+          path: AshThrone-R3-Field2K.zip
+          compression-level: 0
+          retention-days: 30
