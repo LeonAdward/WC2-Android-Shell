@@ -91,7 +91,7 @@ jobs:
         snap class 14
         adb shell input tap 109 85
         snap first 6
-        adb shell input tap 690 90
+        adb shell input tap 720 95
         snap shield 4
         adb shell input tap 640 548
         snap next 14
@@ -103,6 +103,14 @@ jobs:
         snap aim 7
         adb shell input tap 500 390
         snap game 48
+        adb shell input tap 1222 335
+        snap block1 2
+        adb shell input tap 1104 320
+        snap block2 2
+        adb shell input tap 1020 406
+        snap block3 2
+        adb shell input tap 1022 519
+        snap block4 2
         adb shell input swipe 210 415 345 400 1950
         snap moved 3
         adb shell input swipe 1177 95 1177 95 380
