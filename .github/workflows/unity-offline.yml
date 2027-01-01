@@ -94,32 +94,21 @@ jobs:
         snap aim 7
         adb shell input tap 500 390
         snap game 48
-        adb shell input swipe 1125 231 1125 231 3400 &
-        snap potion 1
-        snap restored 4
-        adb shell input swipe 1214 231 1214 231 3400 &
-        snap pressed 1
-        snap toggle 4
-        adb shell input tap 111 47
-        snap inventory 4
-        adb shell input tap 355 166
-        snap filter 3
-        adb shell input tap 808 243
-        snap sell 2
-        adb shell input tap 928 364
-        snap salvage 2
-        adb shell input swipe 410 440 410 270 700
-        snap scroll 2
-        adb shell input tap 640 167
-        snap armor 2
-        adb shell input tap 975 112
-        snap closedfilter 3
-        adb shell input tap 355 166
-        snap reopen 3
-        adb shell input tap 975 112
-        sleep 1
+        adb shell input tap 1180 103
+        snap map 4
         adb shell input tap 1245 32
-        snap resume 3
+        snap back 3
+        adb shell cmd overlay list |grep cutout || true
+        adb shell cmd overlay enable-exclusive --category com.android.internal.display.cutout.emulation.tall || true
+        sleep 4
+        adb shell dumpsys display |grep -i cutout |head -5 >frames/cutout.txt || true
+        snap notch 6
+        adb shell input tap 1180 103
+        snap notchmap 5
+        adb shell input tap 1245 32
+        snap returned 3
+        adb shell input tap 47 47
+        snap bag 3
         python -m pip install -q pillow
         python -c "import glob, PIL.Image as I; [I.open(f).convert('RGB').save(f[:-3]+'jpg',quality=69) for f in glob.glob('frames/*.png')]"
         mv frames/*.png /tmp/
