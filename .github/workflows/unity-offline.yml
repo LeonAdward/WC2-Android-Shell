@@ -115,6 +115,9 @@ jobs:
           snap "$3down" 1
           snap "$3" 4
         }
+        hold 1245 30 invclose
+        adb shell input tap 47 47
+        snap reopened 3
         hold 1242 418 filter
         adb shell input tap 975 112
         snap closedfilter 3
