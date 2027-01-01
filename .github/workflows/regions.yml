@@ -17,6 +17,8 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+        # Reuse the tested camera only in the APK made for Android verification.
+          fetch-depth: 20
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
@@ -70,6 +72,7 @@ jobs:
       - name: Build APK for emulator
         run: |
           export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          git show 5009527:viewtest.json > emulator-camera.json
           python field/outdoor_check.py ${{ matrix.scene }}
           rm base.apk
           zipalign -P 16 -f 4 test.apk field.apk
