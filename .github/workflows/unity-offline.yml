@@ -60,6 +60,9 @@ jobs:
         adb shell input keyevent 82
         adb shell settings put system screen_off_timeout 1800000
         adb shell settings put global heads_up_notifications_enabled 0
+        adb shell cmd overlay enable-exclusive --category com.android.internal.display.cutout.emulation.tall
+        sleep 9
+        adb shell dumpsys display |grep -i cutout |head -5 >frames/cutout.txt || true
         adb install --no-streaming -r -g Powerlust-1.74.03-offline.apk
         "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions Powerlust-1.74.03-offline.apk | tee permissions.txt
         ! grep -q android.permission.INTERNET permissions.txt || exit 1
@@ -74,12 +77,6 @@ jobs:
           snap retry 32
         fi
         snap home 62
-        adb shell input tap 671 278
-        snap settings 4
-        adb shell input swipe 842 478 842 98 680
-        snap bottom 4
-        adb shell input tap 1071 44
-        snap closed 3
         adb shell input tap 670 207
         snap class 14
         adb shell input tap 60 72
@@ -94,21 +91,22 @@ jobs:
         snap aim 7
         adb shell input tap 500 390
         snap game 48
+        adb shell input swipe 210 415 345 400 1950
+        snap moved 3
         adb shell input tap 1180 103
         snap map 4
         adb shell input tap 1245 32
         snap back 3
-        adb shell cmd overlay list |grep cutout || true
-        adb shell cmd overlay enable-exclusive --category com.android.internal.display.cutout.emulation.tall || true
-        sleep 4
-        adb shell dumpsys display |grep -i cutout |head -5 >frames/cutout.txt || true
-        snap notch 6
-        adb shell input tap 1180 103
-        snap notchmap 5
+        adb shell input tap 47 47
+        snap bag 4
+        adb shell input tap 1235 485
+        snap bagmap 4
         adb shell input tap 1245 32
         snap returned 3
-        adb shell input tap 47 47
-        snap bag 3
+        adb shell input tap 99 47
+        snap offset 4
+        adb shell input tap 1234 484
+        snap altmap 4
         python -m pip install -q pillow
         python -c "import glob, PIL.Image as I; [I.open(f).convert('RGB').save(f[:-3]+'jpg',quality=69) for f in glob.glob('frames/*.png')]"
         mv frames/*.png /tmp/
