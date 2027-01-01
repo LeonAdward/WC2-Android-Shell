@@ -103,6 +103,10 @@ jobs:
         snap bag 4
         adb shell input tap 1235 485
         snap bagmap 4
+        adb shell input tap 1222 524
+        snap localmap 5
+        adb shell input tap 1222 524
+        snap togglemap 4
         adb shell input tap 1245 32
         snap returned 3
         adb shell input tap 99 47
