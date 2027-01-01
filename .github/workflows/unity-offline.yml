@@ -127,7 +127,7 @@ jobs:
           adb shell input swipe 130 523 130 523 520
           snap "$area" 3
         done
-        adb shell input swipe 254 428 417 428 440
+        adb shell input swipe 254 428 417 428 690
         snap near 2
         adb shell input swipe 1154 463 1250 463 3200
         snap hit 2
