@@ -55,6 +55,12 @@ jobs:
         trap 'tail -16 /tmp/emu.log' ERR
         timeout 240 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null|grep -q 1;do sleep 3;done'
         adb shell getprop ro.product.cpu.abilist
+        adb root
+        adb wait-for-device
+        adb shell "setprop persist.sys.locale zh-CN; stop; start" || true
+        sleep 28
+        adb wait-for-device
+        adb shell getprop persist.sys.locale
         adb shell wm size 586x1280
         adb shell wm density 160
         adb shell input keyevent 82
@@ -77,6 +83,10 @@ jobs:
           snap retry 32
         fi
         snap home 62
+        adb shell input tap 660 275
+        snap options 4
+        adb shell input tap 1096 43
+        snap closed 3
         adb shell input tap 670 207
         snap class 14
         adb shell input tap 109 85
@@ -116,10 +126,15 @@ jobs:
         snap equipped 2
         adb shell input tap 895 526
         snap removed 2
-        adb shell input tap 738 140
+        adb shell input swipe 738 140 738 140 1400 &
+        snap press 0.15
+        snap just 0.38
         snap select 2
         snap pulse 0.57
         snap pulse2 0.44
+        adb shell input tap 738 140
+        snap quick 0.05
+        snap quick2 0.5
         hold 1238 482 bagmap
         hold 1222 525 local
         hold 1245 32 backbag
