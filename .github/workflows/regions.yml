@@ -7,6 +7,10 @@ permissions:
   contents: read
 jobs:
   verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: [I4,G6]
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     steps:
@@ -48,6 +52,7 @@ jobs:
       - name: Gather R3 and build patch
         run: |
           if [ -f AshThrone-R3-Field2K.zip ]; then
+            echo "85f10305c9689dad6b5500df7c9df6806d034b9e985f6c38b916671b72066d82  AshThrone-R3-Field2K.zip" | sha256sum -c
             head -5 field/init.sh | bash -e
             python -m pip install pillow
           else
@@ -65,7 +70,7 @@ jobs:
       - name: Build APK for emulator
         run: |
           export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
-          python field/assemble.py
+          python field/outdoor_check.py ${{ matrix.scene }}
           rm base.apk
           zipalign -P 16 -f 4 test.apk field.apk
           rm test.apk
@@ -79,7 +84,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: field-test
+          name: test-${{ matrix.scene }}
           path: |
             frames/*.txt
             frames/*.log
@@ -87,9 +92,3 @@ jobs:
             frames/game.png
             frames/home.png
           retention-days: 2
-      - uses: actions/upload-artifact@v6
-        with:
-          name: AshThrone-R3-Field2K
-          path: AshThrone-R3-Field2K.zip
-          compression-level: 0
-          retention-days: 30
