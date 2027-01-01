@@ -24,7 +24,8 @@ jobs:
           python - <<'PY'
           import zipfile,json,base64,hashlib
           d=json.load(open("variant.json"))
-          with zipfile.ZipFile("base.apk") as src,zipfile.ZipFile("AshThrone-R3-HD.zip","w",8) as out:
+          d["lib/arm64-v8a/libil2cpp.so"]=json.load(open("tap.json"))
+          with zipfile.ZipFile("base.apk") as src,zipfile.ZipFile("AshThrone-R3-RestoreHD-Tap.zip","w",8) as out:
               for n in d:
                   if n=="resources.arsc":continue
                   data=bytearray(src.read(n))
@@ -34,15 +35,9 @@ jobs:
                   data=data[:d[n]["size"]]
                   assert hashlib.sha256(data).hexdigest()==d[n]["after"]
                   out.writestr(n,data)
-          from wide_apply import index,expand
-          with zipfile.ZipFile("base.apk") as src,zipfile.ZipFile("AshThrone-R3-HD.zip") as hd,zipfile.ZipFile("AshThrone-R3-Rebuilt-4xArea.zip","w",8) as out:
-              for n in sorted(set(hd.namelist())|set(index)):
-                  data=hd.read(n) if n in hd.namelist() else src.read(n)
-                  out.writestr(n,expand(n,data))
-              print(len(out.namelist()))
+              with zipfile.ZipFile("wide.bin") as wide:
+                  for n in sorted(json.loads(wide.read("hash.json"))):
+                      if n not in d:out.writestr(n,src.read(n))
           PY
-          unzip -tq AshThrone-R3-Rebuilt-4xArea.zip
-          stat -c '%s %n' AshThrone*.zip
-          unzip -tq AshThrone-R3-HD.zip
-          sha256sum AshThrone-R3-HD.zip
-          gh release upload unity-17403-offline-r3 AshThrone-R3-Rebuilt-4xArea.zip
+          unzip -tq AshThrone-R3-RestoreHD-Tap.zip
+          gh release upload unity-17403-offline-r3 AshThrone-R3-RestoreHD-Tap.zip
