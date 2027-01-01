@@ -26,7 +26,7 @@ with zipfile.ZipFile('base.apk') as base:
      data=bytes(buf)
     item=copy.copy(src)
     # Deflate only Unity's hash-named data. Keep streamable media and system entries intact.
-    if name.startswith('assets/bin/Data/') and len(name)==48 and all(c in '0123456789abcdef' for c in name[16:]):
+    if name.startswith('assets/bin/Data/level') or name.startswith('assets/bin/Data/') and len(name)==48 and all(c in '0123456789abcdef' for c in name[16:]):
      item.compress_type=zipfile.ZIP_DEFLATED
     item.extra=b''
     out.writestr(item,data,compresslevel=4)
