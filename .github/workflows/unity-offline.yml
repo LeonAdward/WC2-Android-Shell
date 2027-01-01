@@ -24,24 +24,6 @@ jobs:
         unzip -p source.zip Powerlust.apk >base.apk
         echo 'b6d07441b0cdc561cc8181f65b8602554aac4a9acccc6ed2419c8f247be2f995  base.apk' | sha256sum -c
         rm source.zip
-        # Only the disposable emulator build starts in I4. Keep release data unchanged.
-        python - <<'PYTEST'
-        import struct,base64,hashlib,zipfile,json
-        key="assets/bin/Data/Managed/Metadata/global-metadata.dat"
-        raw=zipfile.ZipFile('base.apk').read(key)
-        d=json.load(open('variant.json'))
-        d["lib/arm64-v8a/libil2cpp.so"]=json.load(open("viewtest.json"))
-        assert key not in d
-        start,_,strings=struct.unpack_from('<III',raw,8)
-        pos=start+12641*8
-        size,off=struct.unpack_from('<II',raw,pos)
-        assert raw[strings+off:strings+off+size]==b'Orc prison'
-        changes=[(pos,struct.pack('<I',2)),(strings+off,b'I4')]
-        data=bytearray(raw)
-        for ix,x in changes:data[ix:ix+len(x)]=x
-        d[key]=dict(size=len(raw),before=hashlib.sha256(raw).hexdigest(),after=hashlib.sha256(data).hexdigest(),changes=[[ix,base64.b64encode(x).decode()] for ix,x in changes])
-        json.dump(d,open('variant.json','w'))
-        PYTEST
         python build_variant.py
         zipalign -P 16 -f 4 variant.apk Powerlust-1.74.03-offline.apk
         rm variant.apk
@@ -121,12 +103,63 @@ jobs:
         snap aim 7
         adb shell input tap 500 390
         snap game 48
-        for area in cave barricade supplies cart ruins camp; do
-          adb shell input tap 1246 29
-          sleep 2
-          adb shell input swipe 130 523 130 523 520
-          snap "$area" 3
-        done
+        adb shell input tap 1222 335
+        snap block1 2
+        adb shell input tap 1104 320
+        snap block2 2
+        adb shell input tap 1020 406
+        snap block3 2
+        adb shell input tap 1022 519
+        snap block4 2
+        adb shell input swipe 210 415 345 400 1950
+        snap moved 3
+        adb shell input swipe 1177 95 1177 95 380
+        snap map 4
+        adb shell input tap 1245 32
+        snap back 3
+        adb shell input tap 47 47
+        snap bag 4
+        hold(){ adb shell input swipe "$1" "$2" "$1" "$2" 3600 &
+          snap "$3down" 1
+          snap "$3" 4
+        }
+        hold 1245 30 invclose
+        adb shell input tap 47 47
+        snap reopened 3
+        hold 1242 418 filter
+        adb shell input tap 975 112
+        snap closedfilter 3
+        adb shell input tap 1240 417
+        snap again 3
+        adb shell input tap 975 112
+        snap closedagain 3
+        adb shell input tap 205 470
+        snap equipped 2
+        adb shell input tap 895 526
+        snap removed 2
+        adb shell input swipe 738 140 738 140 1400 &
+        snap press 0.15
+        snap just 0.38
+        snap select 2
+        snap pulse 0.57
+        snap pulse2 0.44
+        adb shell input tap 738 140
+        snap quick 0.05
+        snap quick2 0.5
+        adb shell input tap 383 78
+        snap mastery 3
+        adb shell input tap 446 78
+        snap spells 3
+        adb shell input tap 313 78
+        snap inventory 3
+        hold 1238 482 bagmap
+        hold 1222 525 local
+        hold 1245 32 backbag
+        hold 1240 550 pausecheck
+        adb shell input tap 642 166
+        snap resumed 3
+        snap toggle 3
+        hold 1240 550 settings
         python -m pip install -q pillow
         python -c "import glob, PIL.Image as I; [I.open(f).convert('RGB').save(f[:-3]+'jpg',quality=69) for f in glob.glob('frames/*.png')]"
         mv frames/*.png /tmp/
