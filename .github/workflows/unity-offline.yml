@@ -133,7 +133,12 @@ jobs:
         snap inventory 3
         adb shell input tap 1244 485
         snap map 4
+        adb shell input tap 1210 520
+        snap localmap 4
         adb shell input tap 1246 29
+        sleep 3
+        adb shell input tap 1246 29
+        sleep 3
         for area in yard threshold portal; do
           adb shell input swipe 130 523 130 523 520
           snap "$area" 4
@@ -141,6 +146,8 @@ jobs:
         adb shell input swipe 268 423 170 423 390
         snap entry 4
         snap final 12
+        adb shell input tap 650 395
+        snap entered 30
         python -m pip install -q pillow
         python -c "import glob, PIL.Image as I; [I.open(f).convert('RGB').save(f[:-3]+'jpg',quality=69) for f in glob.glob('frames/*.png')]"
         mv frames/*.png /tmp/
