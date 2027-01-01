@@ -129,16 +129,6 @@ jobs:
         done
         adb shell input tap 1246 29
         snap gate 3
-        adb shell input tap 50 50
-        snap inventory 3
-        adb shell input tap 1244 485
-        snap map 4
-        adb shell input tap 1210 520
-        snap localmap 4
-        adb shell input tap 1246 29
-        sleep 3
-        adb shell input tap 1246 29
-        sleep 3
         for area in yard threshold portal; do
           adb shell input swipe 130 523 130 523 520
           snap "$area" 4
