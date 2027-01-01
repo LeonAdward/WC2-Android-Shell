@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scene: [I4,G6]
+        scene: [I4,Orc]
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     steps:
@@ -22,53 +22,21 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - uses: actions/cache/restore@v4
-        id: package
-        with:
-          path: AshThrone-R3-Field2K.zip
-          key: field-full-1-${{ hashFiles('field/dress.py','field/package.py','field/surface.py','field/catalog.py','field/datafield.py') }}
-      - uses: actions/cache/restore@v4
-        if: steps.package.outputs.cache-hit != 'true'
-        with:
-          key: outdoor-2k-v1-0-${{ hashFiles('field/surface.py','field/catalog.py','field/datafield.py') }}
-          path: field/tiles0
-          fail-on-cache-miss: true
-      - uses: actions/cache/restore@v4
-        if: steps.package.outputs.cache-hit != 'true'
-        with:
-          key: outdoor-2k-v1-1-${{ hashFiles('field/surface.py','field/catalog.py','field/datafield.py') }}
-          path: field/tiles1
-          fail-on-cache-miss: true
-      - uses: actions/cache/restore@v4
-        if: steps.package.outputs.cache-hit != 'true'
-        with:
-          key: outdoor-2k-v1-2-${{ hashFiles('field/surface.py','field/catalog.py','field/datafield.py') }}
-          path: field/tiles2
-          fail-on-cache-miss: true
-      - uses: actions/cache/restore@v4
-        if: steps.package.outputs.cache-hit != 'true'
-        with:
-          key: outdoor-2k-v1-3-${{ hashFiles('field/surface.py','field/catalog.py','field/datafield.py') }}
-          path: field/tiles3
-          fail-on-cache-miss: true
-      - name: Gather R3 and build patch
+      - name: Bake terrain and geometry
         run: |
-          if [ -f AshThrone-R3-Field2K.zip ]; then
-            echo "85f10305c9689dad6b5500df7c9df6806d034b9e985f6c38b916671b72066d82  AshThrone-R3-Field2K.zip" | sha256sum -c
-            head -5 field/init.sh | bash -e
-            python -m pip install pillow
-          else
-            bash field/init.sh
-            python -m pip install -q scipy
-            (cd field; python -u package.py)
-          fi
-          sha256sum AshThrone-R3-Field2K.zip
-          df -h .
-      - uses: actions/cache/save@v4
-        if: steps.package.outputs.cache-hit != 'true'
+          head -7 field/init.sh | bash -e
+          python -m pip install -q scipy
+          cd field
+          python discover.py > wi
+          python -u plains.py
+          sha256sum AshThrone-Orc-Remaster.zip
+      - uses: actions/upload-artifact@v6
+        if: matrix.scene == 'Orc'
         with:
-          path: AshThrone-R3-Field2K.zip
-          key: field-full-1-${{ hashFiles('field/dress.py','field/package.py','field/surface.py','field/catalog.py','field/datafield.py') }}
+          name: AshThrone-Orc-Remaster
+          path: field/AshThrone-Orc-Remaster.zip
+          compression-level: 0
+          retention-days: 60
       - name: Build APK for emulator
         run: |
           export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
@@ -87,7 +55,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: field-positions-${{ matrix.scene }}
+          name: orc-preview-${{ matrix.scene }}
           path: |
             frames/*.txt
             frames/*.log
