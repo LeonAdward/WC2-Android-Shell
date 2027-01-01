@@ -17,14 +17,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          test "$(git rev-parse HEAD:variant.json)" = "d092d2e35622c3785d9d001886d2e2f73da0a2ca"
+          test "$(git rev-parse HEAD:variant.json)" = "e06d611fe678911785e49baba4505fe37d7be664"
           gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/943639358" > source.zip
           unzip -p source.zip Powerlust.apk >base.apk
           echo 'b6d07441b0cdc561cc8181f65b8602554aac4a9acccc6ed2419c8f247be2f995  base.apk' | sha256sum -c
           python - <<'PY'
           import zipfile,json,base64,hashlib
           d=json.load(open("variant.json"))
-          with zipfile.ZipFile("base.apk") as src,zipfile.ZipFile("AshThrone-R3-Edge.zip","w",8) as out:
+          with zipfile.ZipFile("base.apk") as src,zipfile.ZipFile("AshThrone-R3-Menu.zip","w",8) as out:
               for n in d:
                   if n=="resources.arsc":continue
                   data=bytearray(src.read(n))
@@ -35,6 +35,6 @@ jobs:
                   assert hashlib.sha256(data).hexdigest()==d[n]["after"]
                   out.writestr(n,data)
           PY
-          unzip -tq AshThrone-R3-Edge.zip
-          sha256sum AshThrone-R3-Edge.zip
-          gh release upload unity-17403-offline-r3 AshThrone-R3-Edge.zip
+          unzip -tq AshThrone-R3-Menu.zip
+          sha256sum AshThrone-R3-Menu.zip
+          gh release upload unity-17403-offline-r3 AshThrone-R3-Menu.zip
