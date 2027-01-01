@@ -77,16 +77,6 @@ jobs:
           snap retry 32
         fi
         snap home 62
-        for key in multi:342 donate:410 credits:478; do
-          y=${key#*:}
-          adb shell input swipe 662 "$y" 662 "$y" 3400 &
-          snap "${key%:*}down" 1
-          snap "${key%:*}up" 4
-        done
-        adb shell input tap 660 275
-        snap options 3
-        adb shell input tap 1096 43
-        snap closed 3
         adb shell input tap 670 207
         snap class 14
         adb shell input tap 109 85
@@ -111,10 +101,31 @@ jobs:
         snap back 3
         adb shell input tap 47 47
         snap bag 4
-        adb shell input tap 358 165
-        snap hidden 3
-        adb shell input tap 1245 32
-        snap returned 3
+        hold(){ adb shell input swipe "$1" "$2" "$1" "$2" 3600 &
+          snap "$3down" 1
+          snap "$3" 4
+        }
+        hold 1242 418 filter
+        adb shell input tap 975 112
+        snap closedfilter 3
+        adb shell input tap 1240 417
+        snap again 3
+        adb shell input tap 975 112
+        snap closedagain 3
+        adb shell input tap 205 470
+        snap equipped 2
+        adb shell input tap 895 526
+        snap removed 2
+        adb shell input tap 738 140
+        snap select 2
+        snap pulse 0.57
+        snap pulse2 0.44
+        hold 1238 482 bagmap
+        hold 1222 525 local
+        hold 1245 32 backbag
+        adb shell input tap 47 47
+        snap toggle 3
+        hold 1240 550 settings
         python -m pip install -q pillow
         python -c "import glob, PIL.Image as I; [I.open(f).convert('RGB').save(f[:-3]+'jpg',quality=69) for f in glob.glob('frames/*.png')]"
         mv frames/*.png /tmp/
