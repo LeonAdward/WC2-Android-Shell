@@ -58,9 +58,9 @@ snap tutorial 3
 adb shell input tap 640 548
 snap aim 7
 adb shell input tap 500 390
-snap game 65
+snap game 92
 adb shell dumpsys meminfo com.ashthrone.offline >frames/mem.txt
-for area in anchor cart second supplies fence trail; do
+for area in anchor cart second supplies fence trail a2 c2 s2 p2 f2 t2 a3 c3 s3 p3 f3 t3; do
   adb shell input tap 1246 29
   sleep 2
   adb shell input swipe 130 523 130 523 520

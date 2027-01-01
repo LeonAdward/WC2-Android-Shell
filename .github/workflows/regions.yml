@@ -87,7 +87,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: test-${{ matrix.scene }}
+          name: field-positions-${{ matrix.scene }}
           path: |
             frames/*.txt
             frames/*.log
