@@ -1,0 +1,32 @@
+name: Field textures
+on:
+  push:
+    branches: [powerlust-unity-174]
+    paths: [.github/workflows/field.yml]
+permissions:
+  contents: read
+jobs:
+  textures:
+    strategy:
+      fail-fast: false
+      matrix:
+        batch: [0,1,2,3]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          key: outdoor-2k-v1-${{ matrix.batch }}-${{ hashFiles('field/surface.py','field/catalog.py','field/datafield.py') }}
+          path: field/tiles${{ matrix.batch }}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash field/init.sh
+          cd field
+          python surface.py ${{ matrix.batch }}
