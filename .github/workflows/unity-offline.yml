@@ -94,57 +94,32 @@ jobs:
         snap aim 7
         adb shell input tap 500 390
         snap game 48
-        adb shell input swipe 205 423 280 395 3600 &
-        snap moving 2
-        snap released 1.7
-        snap idle 2
-        adb shell input swipe 215 442 260 443 3800 &
-        snap movingagain 2
-        snap idleagain 4
-        adb shell input swipe 1021 520 960 464 3900 &
-        snap aiming 2
-        sleep 3
-        snap afteraim 2
-        adb shell input tap 1214 231
-        snap toggle 3
+        adb shell input swipe 1125 231 1125 231 3400 &
+        snap potion 1
+        snap restored 4
+        adb shell input swipe 1214 231 1214 231 3400 &
+        snap pressed 1
+        snap toggle 4
         adb shell input tap 111 47
         snap inventory 4
-        adb shell input tap 443 80
-        snap book 4
-        adb shell input tap 739 123
-        snap groupone 2
-        adb shell input tap 718 164
-        snap grouptwo 2
-        adb shell input tap 290 178
-        snap choose 3
-        adb shell input tap 830 196
-        snap equipped 3
-        adb shell input tap 290 178
-        snap skillgroup2 2
-        for n in 1; do
-          adb shell input tap 555 120
-          sleep 1
-          adb shell input tap 248 333
-          sleep 1
-          adb shell input tap 834 199
-          snap "equip$n" 3
-        done
-        adb shell input tap 248 333
-        snap secondset 2
-        adb shell input tap 719 122
-        snap swapbook 3
+        adb shell input tap 355 166
+        snap filter 3
+        adb shell input tap 808 243
+        snap sell 2
+        adb shell input tap 928 364
+        snap salvage 2
+        adb shell input swipe 410 440 410 270 700
+        snap scroll 2
+        adb shell input tap 640 167
+        snap armor 2
+        adb shell input tap 975 112
+        snap closedfilter 3
+        adb shell input tap 355 166
+        snap reopen 3
+        adb shell input tap 975 112
+        sleep 1
         adb shell input tap 1245 32
         snap resume 3
-        adb shell input tap 1214 231
-        snap secondcombat 3
-        adb shell input tap 1214 231
-        snap firstcombat 3
-        adb shell input swipe 210 454 314 420 1900
-        snap moved 4
-        for pt in "1221 331" "1105 325" "1021 404" "1021 520"; do adb shell input tap $pt; sleep 1; done
-        snap cast 2
-        adb shell wm size 720x1440
-        snap resized 9
         python -m pip install -q pillow
         python -c "import glob, PIL.Image as I; [I.open(f).convert('RGB').save(f[:-3]+'jpg',quality=69) for f in glob.glob('frames/*.png')]"
         mv frames/*.png /tmp/
