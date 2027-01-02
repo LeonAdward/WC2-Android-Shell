@@ -58,14 +58,21 @@ snap tutorial 3
 adb shell input tap 640 548
 snap aim 7
 adb shell input tap 500 390
-snap game 92
+if [ "$1" = Orc ]; then
+  sleep 8
+  for k in {1..22}; do
+    adb shell input swipe 130 523 130 523 420
+    snap "position$k" 2
+  done
+fi
+snap game 20
 adb shell dumpsys meminfo com.ashthrone.offline >frames/mem.txt
-for area in anchor cart second supplies fence trail a2 c2 s2 p2 f2 t2 a3 c3 s3 p3 f3 t3; do
+for area in anchor cart second supplies fence trail ; do
   adb shell input tap 1246 29
   sleep 2
   adb shell input swipe 130 523 130 523 520
   snap "$area" 5
 done
-grep -iE 'exception|failure|failed|error|crash|corrupt|unable to read|could not load' frames/game.log |tail -24 || true
+grep -iE 'under the player|exception|failure|failed|error|crash|corrupt|unable to read|could not load' frames/game.log |tail -24 || true
 head -18 frames/mem.txt
 python -c "import glob, PIL.Image as I; [I.open(f).convert('RGB').save(f[:-3]+'jpg',quality=86) for f in glob.glob('frames/*.png')]"

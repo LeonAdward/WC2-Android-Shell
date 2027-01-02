@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scene: [I4,Orc]
+        scene: [Control,Orc]
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     steps:
@@ -28,7 +28,11 @@ jobs:
           python -m pip install -q scipy
           cd field
           python discover.py > wi
-          python -u plains.py
+          if [ "${{ matrix.scene }}" = Control ]; then
+            python -c "import zipfile;zipfile.ZipFile('AshThrone-Orc-Remaster.zip','w').close()"
+          else
+            python -u plains.py
+          fi
           sha256sum AshThrone-Orc-Remaster.zip
       - uses: actions/upload-artifact@v6
         if: matrix.scene == 'Orc'
@@ -41,7 +45,7 @@ jobs:
         run: |
           export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
           git show 5009527:viewtest.json > emulator-camera.json
-          python field/outdoor_check.py ${{ matrix.scene }}
+          python field/outdoor_check.py Orc
           rm base.apk
           zipalign -P 16 -f 4 test.apk field.apk
           rm test.apk
@@ -51,7 +55,7 @@ jobs:
           stat -c %s field.apk
           df -h .
       - name: Verify game
-        run: bash field/check.sh
+        run: bash field/check.sh ${{ matrix.scene }}
       - uses: actions/upload-artifact@v6
         if: always()
         with:
